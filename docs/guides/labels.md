@@ -34,8 +34,7 @@ writer.add_labels(
 
 This creates a nested `labels/cell_space_segmentation` group under the image and writes NGFF 0.5 label metadata in the parent `ome.labels` list and the label group's `ome.image-label` block. See [OME-Zarr 0.5 spec](https://ngff.openmicroscopy.org/specifications/0.5/index.html#labels-metadata) for more details.
 
-A label always gets the same number of resolution levels as the image on disk, as the spec requires. The
-`downscale_levels` argument of `add_labels` is deprecated.
+A label always gets the same number of resolution levels as the image on disk, as the spec requires.
 
 Label arrays must have an integer data type (`uint8`, `int8`, `uint16`, `int16`, `uint32`, `int32`, `uint64` or
 `int64`). Float and boolean arrays are rejected; convert a boolean mask with `mask.astype("uint8")`. `validate()`

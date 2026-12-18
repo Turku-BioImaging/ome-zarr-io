@@ -36,7 +36,6 @@ This project follows the [OME-Zarr 0.5 specification](https://ngff.openmicroscop
   - `"mean"` (default): averages each block of pixels (a box filter followed by subsampling). Use for intensity
     images.
   - `"nearest"`: takes one pixel per block. Preserves discrete values; use for labels and segmentation masks.
-  - `"gaussian"`: deprecated alias for `"mean"`.
 - **Label image**: an image stored under an image's `labels/` group.
 - **Plate, well, field**: the high-content-screening layout `plate/<row>/<column>/<field>`. A field (of view) is an
   image.

@@ -55,12 +55,11 @@ class TestDownscaler:
         ):
             Downscaler(downscale_factor=factor)
 
-    def test_init_gaussian_method_is_deprecated_alias_for_mean(self):
-        """Test that "gaussian" warns and is normalized to "mean"."""
-        with pytest.warns(DeprecationWarning, match='"gaussian" is deprecated'):
-            downscaler = Downscaler(downscale_method="gaussian")
-
-        assert downscaler.downscale_method == "mean"
+    @pytest.mark.parametrize("method", ["gaussian", "bicubic", ""])
+    def test_init_rejects_unknown_method(self, method):
+        """Only "mean" and "nearest" exist ("gaussian" was removed in 0.15.0)."""
+        with pytest.raises(ValueError, match="must be 'mean' or 'nearest'"):
+            Downscaler(downscale_method=method)  # type: ignore[arg-type]
 
     def test_validate_downscale_levels_valid(self):
         """Test validate_downscale_levels with valid input."""
@@ -112,21 +111,6 @@ class TestDownscaler:
         assert arrays[0].shape == (100, 100)
         assert arrays[1].shape == (50, 50)
         assert arrays[2].shape == (25, 25)
-
-    def test_create_downscaled_arrays_invalid_method(self):
-        """Test create_downscaled_arrays with invalid method defaults to mean."""
-        image = da.ones((100, 100), dtype=np.uint8)
-        downscaler = Downscaler(
-            downscale_factor=2.0,
-            downscale_method="invalid",  # type: ignore[arg-type]  # Should default to mean
-            downscale_levels=1,
-        )
-
-        arrays = downscaler.create_downscaled_arrays(image)
-
-        assert len(arrays) == 2  # Should still work
-        assert arrays[0].shape == (100, 100)
-        assert arrays[1].shape == (50, 50)
 
     def test_create_coordinate_transformations_for_levels(self):
         """Test coordinate transformation creation."""
@@ -318,36 +302,22 @@ class TestWriterDownscaling:
         assert writer.downscale_levels == 2
         assert writer.downscale_method == "mean"  # Should default to mean
 
-    @pytest.mark.parametrize("invalid_method", ["bicubic", "lanczos", "invalid", ""])
-    def test_invalid_downscale_method_defaults_to_mean(
+    @pytest.mark.parametrize("invalid_method", ["gaussian", "bicubic", "lanczos", ""])
+    def test_invalid_downscale_method_is_rejected(
         self, temp_dir, sample_2d_image, invalid_method
     ):
-        """Test that invalid downscale method values default to mean behavior."""
+        """An unknown downscale_method is rejected before anything is written."""
         path = temp_dir / "test.zarr"
-        dims = ["y", "x"]
-        axis_units = {"y": "micrometer", "x": "micrometer"}
-
-        # The current implementation accepts invalid methods at runtime
-        # but they are caught by type checkers due to Literal["mean", "nearest", "gaussian"]
-        writer = Writer(
-            path=path,
-            image=sample_2d_image,
-            dims=dims,
-            axis_units=axis_units,
-            downscale_method=invalid_method,  # type: ignore[arg-type]
-            downscale_levels=2,
-        )
-
-        # Should initialize successfully (runtime doesn't validate the method)
-        assert writer.path == Path(path)
-        assert writer.downscale_levels == 2
-
-        # Should be able to create arrays and write (defaults to mean behavior)
-        arrays = writer._create_downscaled_arrays()
-        assert len(arrays) == 3  # Original + 2 downscaled levels
-
-        writer.write()
-        assert path.exists()
+        with pytest.raises(ValueError, match="must be 'mean' or 'nearest'"):
+            Writer(
+                path=path,
+                image=sample_2d_image,
+                dims=["y", "x"],
+                axis_units={"y": "micrometer", "x": "micrometer"},
+                downscale_method=invalid_method,  # type: ignore[arg-type]
+                downscale_levels=2,
+            )
+        assert not path.exists()
 
     def test_multidimensional_image_preserves_non_spatial_dimensions(self, temp_dir):
         """Test that downscaling works correctly with multi-dimensional images."""

@@ -245,8 +245,6 @@ class PlateWriter:
         labels: list = []
         if writer._channel_specs is not None:
             labels = [c.label for c in writer._channel_specs]
-        elif writer.omero_metadata is not None:
-            labels = [c.label for c in writer.omero_metadata.channels]
         n_channels = (
             writer.image.shape[writer.dims.index("c")] if "c" in writer.dims else 0
         )

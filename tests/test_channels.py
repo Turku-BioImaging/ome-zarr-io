@@ -100,7 +100,7 @@ def test_min_max_per_channel_any_c_position(tmp_path, dims, axis):
     shape = [3 if d == "c" else 4 for d in dims]
     shape[-2:] = [16, 16]
     a = np.random.default_rng(3).integers(0, 500, shape).astype(np.uint16)
-    p = make(tmp_path, a, dims, channels=["a", "b", "c"], colors="random")
+    p = make(tmp_path, a, dims, channels=["a", "b", "c"])
     for i, c in enumerate(channels_of(p)):
         sub = np.take(a, i, axis=axis)
         assert (c.window.min, c.window.max) == (sub.min(), sub.max())
@@ -144,34 +144,19 @@ def test_forms_equivalent(tmp_path):
     assert channels_of(p1) == channels_of(p2)
 
 
-def test_omero_object_and_conflict(tmp_path):
-    a = data()
+def test_omero_object_is_rejected_with_a_migration_hint(tmp_path):
     o = Omero(channels=[Channel(label="q"), Channel(label="r")])
-    with pytest.warns(DeprecationWarning, match="Omero object in channels"):
-        p = make(tmp_path, a, channels=o)
-    assert channels_of(p)[0].label == "q"
-    with pytest.raises(ValueError, match="not both"):
-        Writer(
-            tmp_path / "z",
-            a,
-            list("czyx"),
-            UNITS,
-            channels=["a", "b"],
-            omero_metadata=o,
-        )
+    with pytest.raises(TypeError, match="no longer accepted.*dict or list"):
+        make(tmp_path, data(), channels=o)
 
 
-def test_omero_metadata_deprecated(tmp_path):
-    o = Omero(channels=[Channel(label="q"), Channel(label="r")])
-    with pytest.warns(DeprecationWarning, match="omero_metadata"):
-        Writer(tmp_path / "w", data(), list("czyx"), UNITS, omero_metadata=o)
-
-
-def test_top_level_omero_deprecated():
+def test_removed_arguments_and_exports(tmp_path):
     import ome_zarr_io
 
-    with pytest.warns(DeprecationWarning, match="ome_zarr_io.Omero"):
-        assert ome_zarr_io.Omero is Omero
+    assert not hasattr(ome_zarr_io, "Omero")
+    for removed in ("omero_metadata", "colors"):
+        with pytest.raises(TypeError, match=removed):
+            Writer(tmp_path / "w", data(), list("czyx"), UNITS, **{removed: None})
 
 
 def test_no_channels_no_omero(tmp_path):
@@ -193,7 +178,6 @@ def test_no_channels_no_omero(tmp_path):
             "czyx",
             "min <= start",
         ),
-        ({"colors": "random"}, "czyx", "requires channels"),
         ({"channels": ["a"]}, "zyx", "requires a 'c' axis"),
     ],
 )
@@ -204,9 +188,7 @@ def test_write_time_errors(tmp_path, kwargs, dims, match):
 
 
 def test_fixed_colors_untouched(tmp_path):
-    p = make(
-        tmp_path, data(3), channels=[{"color": "123456"}, "b", "c"], colors="random"
-    )
+    p = make(tmp_path, data(3), channels=[{"color": "123456"}, "b", "c"])
     ch = channels_of(p)
     assert ch[0].color == "123456"
     assert HEX.match(ch[1].color) and HEX.match(ch[2].color)
@@ -258,14 +240,6 @@ def test_channels_without_color_get_one_by_default(tmp_path):
     assert validate(p).is_valid
 
 
-def test_default_colors_match_colors_random(tmp_path):
-    default = make(tmp_path / "d", data(3), channels=["a", "b", "c"])
-    explicit = make(tmp_path / "e", data(3), channels=["a", "b", "c"], colors="random")
-    assert [c.color for c in channels_of(default)] == [
-        c.color for c in channels_of(explicit)
-    ]
-
-
 def test_default_colors_are_reproducible_and_follow_the_seed(tmp_path):
     def colors(name, **kwargs):
         p = make(tmp_path / name, data(3), channels=["a", "b", "c"], **kwargs)
@@ -309,75 +283,3 @@ def test_all_nan_channel_still_gets_a_window(tmp_path):
     w = empty.window
     assert w is not None and w.min <= w.start <= w.end <= w.max
     assert (ones.window.min, ones.window.max) == (1.0, 1.0)
-
-
-# --- deprecated Omero objects are completed too ----------------------------
-def omero_path(tmp_path, a, omero, dims="czyx", via="omero_metadata", **kw):
-    with pytest.warns(DeprecationWarning):
-        return make(tmp_path, a, dims, **{via: omero}, **kw)
-
-
-@pytest.mark.parametrize("via", ["omero_metadata", "channels"])
-def test_omero_channels_without_color_or_window_are_completed(tmp_path, via):
-    a = data(3)
-    omero = Omero(
-        channels=[
-            Channel(label="full", color="0000FF", window=Window(1, 0, 2, 3)),
-            Channel(label="no-window", color="00FF00"),
-            Channel(label="bare"),
-        ]
-    )
-    p = omero_path(tmp_path, a, omero, via=via)
-    full, no_window, bare = channels_of(p)
-
-    # A complete channel is written exactly as given.
-    assert full.color == "0000FF"
-    assert (full.window.start, full.window.min, full.window.end, full.window.max) == (
-        1,
-        0,
-        2,
-        3,
-    )
-    # A missing window becomes the channel's full data range.
-    assert no_window.color == "00FF00"
-    assert (no_window.window.min, no_window.window.max) == (a[1].min(), a[1].max())
-    assert (no_window.window.start, no_window.window.end) == (a[1].min(), a[1].max())
-    # A missing color becomes a distinct automatic one.
-    assert HEX.match(bare.color) and bare.color not in ("0000FF", "00FF00")
-    assert (bare.window.min, bare.window.max) == (a[2].min(), a[2].max())
-    assert validate(p).is_valid
-
-
-def test_completing_omero_does_not_modify_the_callers_object(tmp_path):
-    omero = Omero(channels=[Channel(label="a"), Channel(label="b")])
-    omero_path(tmp_path, data(2), omero)
-    assert all(c.color is None and c.window is None for c in omero.channels)
-
-
-def test_omero_without_a_channel_axis_uses_the_whole_image(tmp_path):
-    a = np.arange(4 * 16 * 16, dtype=np.uint16).reshape(4, 16, 16)
-    p = omero_path(tmp_path, a, Omero(channels=[Channel(label="only")]), dims="zyx")
-    (only,) = channels_of(p)
-    assert HEX.match(only.color)
-    assert (only.window.min, only.window.max) == (a.min(), a.max())
-
-
-def test_complete_omero_is_reproducible(tmp_path):
-    def colors(name, **kw):
-        omero = Omero(channels=[Channel(label="a"), Channel(label="b")])
-        p = omero_path(tmp_path / name, data(2), omero, **kw)
-        return [c.color for c in channels_of(p)]
-
-    assert colors("one") == colors("two")
-    assert colors("seeded", color_seed=5) != colors("three")
-
-
-def test_omero_colors_are_normalized_and_invalid_ones_rejected(tmp_path):
-    omero = Omero(channels=[Channel(label="a", color="#00ff00"), Channel(label="b")])
-    p = omero_path(tmp_path / "ok", data(2), omero)
-    assert channels_of(p)[0].color == "00FF00"
-
-    bad = Omero(channels=[Channel(label="a", color="green"), Channel(label="b")])
-    with pytest.warns(DeprecationWarning), pytest.raises(ValueError, match="6 hex"):
-        make(tmp_path / "bad", data(2), omero_metadata=bad)
-    assert not (tmp_path / "bad").exists()  # rejected before anything is written

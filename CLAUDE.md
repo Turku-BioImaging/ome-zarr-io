@@ -64,8 +64,8 @@ CI (`.github/workflows/`):
 
 The public API is re-exported from `src/ome_zarr_io/__init__.py`: `Writer`, `PlateWriter`,
 `Reader`, `PhysicalSize`, `LevelTransform`, `OMEZarrValidator`, `validate`, `FilesetReport`,
-`ValidationIssue`, `Axis`, `random_colors`. `ome_zarr_io.Omero` still resolves through a
-module `__getattr__` but emits a `DeprecationWarning`.
+`ValidationIssue`, `Axis`, `random_colors`. Removals and migrations are recorded in
+`docs/changelog.md`; add an entry there for any user-visible change.
 
 - **`schema_models.py`**: dataclasses mirroring the OME-Zarr 0.5 `image.schema` (`Axis`,
   `Dataset`, `Multiscale`, `OMEMetadata`, `OMEZarrImageMetadata`, `Omero`/`Channel`/`Window`,
@@ -76,17 +76,17 @@ module `__getattr__` but emits a `DeprecationWarning`.
   **The last two axes are always assumed to be Y, X** by the rest of the codebase.
 
 - **`channels.py`**: turns plain-Python channel descriptions (`Writer(channels=...)`: a dict
-  keyed by label, a list of labels or dicts, or an `Omero`) into `ChannelSpec`s and then into
-  OMERO metadata. Handles color normalization, automatic distinct colors (`random_colors`,
-  seeded) and windows (`"auto"` = Fiji-style auto-contrast, `"minmax"`, explicit). NGFF 0.5
-  requires every channel to have a color and a window, so missing ones are always filled in
-  (`complete_omero` for the deprecated `omero_metadata` path).
+  keyed by label, or a list of labels or dicts) into `ChannelSpec`s and then into OMERO
+  metadata (an `Omero` model). Handles color normalization, automatic distinct colors
+  (`random_colors`, seeded) and windows (`"auto"` = Fiji-style auto-contrast, `"minmax"`,
+  explicit). NGFF 0.5 requires every channel to have a color and a window, so missing ones are
+  always filled in. `Omero` objects are not accepted as input.
 
 - **`downscaler.py`** (`Downscaler`): builds the pyramid (Y/X only). Level `L` is computed
   directly from the original with block size `downscale_factor ** L` (an integer >= 2):
   `"mean"` (default, intensity) averages blocks via `da.coarsen` (rounded back for integer
-  dtypes), `"nearest"` (labels) strides, keeping discrete values. `"gaussian"` is a deprecated
-  alias for `"mean"`. Spatial sizes are `floor(n / factor**L)`, so image and label pyramids
+  dtypes), `"nearest"` (labels) strides, keeping discrete values; any other method raises
+  `ValueError`. Spatial sizes are `floor(n / factor**L)`, so image and label pyramids
   always have the same shapes. `validate_downscale_levels` clamps requested levels to what the
   smallest spatial dimension supports and warns (`UserWarning`) instead of raising. Also
   computes per-level `ScaleTransformation`s (Y/X scale × `downscale_factor ** level`); array
@@ -104,7 +104,7 @@ module `__getattr__` but emits a `DeprecationWarning`.
   - `add_labels(name, array, ..., source_level=None)`: writes `labels/<name>` with its own
     `ome.multiscales` and `ome.image-label`, and lists the name in `labels/zarr.json`'s
     `ome.labels`. Labels must be integer dtype, default to `"nearest"`, always get **the same
-    number of levels as the image** (`downscale_levels` is deprecated), and may be given at a
+    number of levels as the image**, and may be given at a
     coarser `source_level` (upscaled to level 0 first by nearest-neighbour repetition).
   - `add_channels(array, channels)`: appends channels along `c` to every level (same dtype
     and non-`c` shape as the image, new unique labels) and extends `omero.channels`. It rolls
@@ -168,8 +168,9 @@ module `__getattr__` but emits a `DeprecationWarning`.
 - Every OMERO channel written must have a color and a window (spec requirement).
 - Label pyramids reuse the parent image's transforms/axes and always have the same number of
   levels as the image, so `add_labels()` requires the image to already be on disk.
-- `Omero`/`omero_metadata` and `downscale_method="gaussian"` are deprecated but still
-  supported; keep them working (with their warnings) unless a task removes them.
+- Removing or renaming public API is a breaking change: deprecate first (a
+  `DeprecationWarning` naming the replacement) and remove in a later minor release, with a
+  migration entry in `docs/changelog.md`.
 
 ### Code style
 

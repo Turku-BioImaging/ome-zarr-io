@@ -6,7 +6,6 @@ import pytest
 from scipy import ndimage
 
 from ome_zarr_io import Reader, Writer
-from ome_zarr_io.schema_models import Channel, Omero
 
 
 @pytest.fixture
@@ -23,7 +22,7 @@ def reader(tmp_path):
         scale_transformations={"y": 0.5, "x": 0.5},
         downscale_levels=2,
         downscale_factor=2,
-        omero_metadata=Omero(channels=[Channel(label="DAPI"), Channel(label="GFP")]),
+        channels=["DAPI", "GFP"],
         overwrite=True,
     ).write()
     return Reader(path)

@@ -1,7 +1,6 @@
 """Write, read and validate OME-Zarr 0.5 images and high-content-screening plates."""
 
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any
 
 try:
     __version__ = version("ome-zarr-io")
@@ -31,19 +30,3 @@ __all__ = [
     "Axis",
     "random_colors",
 ]
-
-
-def __getattr__(name: str) -> Any:
-    if name == "Omero":
-        import warnings
-
-        from .schema_models import Omero
-
-        warnings.warn(
-            "ome_zarr_io.Omero is deprecated; pass channels=... to Writer instead "
-            "(Omero remains importable from ome_zarr_io.schema_models).",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return Omero
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

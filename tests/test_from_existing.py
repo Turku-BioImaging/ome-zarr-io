@@ -212,11 +212,6 @@ class TestUsingTheOpenedWriter:
             )
         assert not (image / "labels").exists()
 
-    def test_label_level_count_matches_the_image(self, image):
-        writer = Writer.from_existing(image)
-        with pytest.raises(ValueError, match="same number of levels as its image"):
-            writer.add_labels("a", np.ones((1, 1, 64, 64), "uint8"), downscale_levels=0)
-
     def test_write_is_disabled(self, image):
         writer = Writer.from_existing(image)
         before = sorted(p.relative_to(image).as_posix() for p in image.rglob("*"))

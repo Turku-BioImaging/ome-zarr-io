@@ -8,24 +8,11 @@
    :undoc-members:
 ```
 
-## Channel display metadata
+## Channel windows
 
-{py:class}`~ome_zarr_io.schema_models.Omero`, {py:class}`~ome_zarr_io.schema_models.Channel` and
-{py:class}`~ome_zarr_io.schema_models.Window` are legacy ways to describe channels. They are deprecated in favour
-of the `channels=` argument of {py:class}`~ome_zarr_io.Writer`, and are importable from `ome_zarr_io.schema_models`
-only.
-
-```{eval-rst}
-.. autoclass:: ome_zarr_io.schema_models.Omero
-   :members:
-   :undoc-members:
-```
-
-```{eval-rst}
-.. autoclass:: ome_zarr_io.schema_models.Channel
-   :members:
-   :undoc-members:
-```
+Describe channels with the `channels=` argument of {py:class}`~ome_zarr_io.Writer` (see
+[Channels and display windows](../guides/channels.md)). A channel's `window` can be given as a
+{py:class}`~ome_zarr_io.schema_models.Window` when all four values are known in advance.
 
 ```{eval-rst}
 .. autoclass:: ome_zarr_io.schema_models.Window

@@ -473,28 +473,6 @@ class TestLabelLevelCount:
             other.add_labels(name, self.mask())
             assert self.levels(path / "labels" / name) == 4
 
-    def test_downscale_levels_argument_is_deprecated(self, tmp_path):
-        path = tmp_path / "img.zarr"
-        writer = self.image(path, downscale_levels=2)
-        with pytest.warns(DeprecationWarning, match="downscale_levels is deprecated"):
-            writer.add_labels("mask", self.mask(), downscale_levels=2)
-        assert self.levels(path / "labels" / "mask") == 3
-
-    @pytest.mark.parametrize("bad", [0, 1, 3, -1])
-    def test_mismatched_downscale_levels_is_rejected(self, tmp_path, bad):
-        path = tmp_path / "img.zarr"
-        writer = self.image(path, downscale_levels=2)
-        with pytest.raises(ValueError, match="same number of levels as its image"):
-            writer.add_labels("mask", self.mask(), downscale_levels=bad)
-        assert not (path / "labels").exists()  # nothing written by the rejected call
-
-    def test_negative_downscale_levels_matches_a_single_level_image(self, tmp_path):
-        path = tmp_path / "img.zarr"
-        writer = self.image(path)
-        with pytest.warns(DeprecationWarning):
-            writer.add_labels("mask", self.mask(), downscale_levels=-1)
-        assert self.levels(path / "labels" / "mask") == 1
-
     def test_downscale_factor_that_keeps_the_count_is_allowed(self, tmp_path):
         path = tmp_path / "img.zarr"
         writer = self.image(path, downscale_levels=2)

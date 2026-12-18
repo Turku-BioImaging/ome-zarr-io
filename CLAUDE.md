@@ -13,16 +13,16 @@ lives in `docs/` (`guides/`, `api/`).
 
 ## Reference
 
-- OME-Zarr (NGFF) 0.5 spec: https://ngff.openmicroscopy.org/specifications/0.5/index.html.
-  The site renders client-side, so fetching it returns an empty page. For the text, read the
-  source at the latest 0.5 tag instead:
-  https://raw.githubusercontent.com/ome/ngff/0.5.2/0.5/index.bs. Only `MUST`/`SHOULD`/`MAY`
-  sentences are normative; comments in its JSON examples are not.
+- OME-Zarr (NGFF) 0.5 spec: the text is in `spec/ngff-0.5/index.bs`, copied unmodified from
+  `ome/ngff` tag 0.5.2 (see `NOTICE.md` there; it is not part of the package). Read and grep
+  it there rather than fetching
+  https://ngff.openmicroscopy.org/specifications/0.5/index.html, which renders client-side and
+  comes back empty. Only `MUST`/`SHOULD`/`MAY` sentences are normative; comments in its JSON
+  examples are not.
 - Subagents live in `.claude/agents/`: `samples-validator` (validates the reference IDR
   datasets listed in its own file; run it before a release or after changes to `report.py`)
   and `spec-reviewer` (reviews a diff for spec compliance and the invariants below; it cannot
-  run commands or fetch URLs, so pass it the diff and the relevant spec sections quoted from
-  `index.bs`).
+  run commands, so pass it the diff).
 
 ## Commands
 

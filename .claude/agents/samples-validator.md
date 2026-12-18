@@ -14,9 +14,9 @@ For each dataset under "Reference datasets" below (URLs are already percent-enco
 2. If invalid, look at each issue in the JSON (`location`, `path`, `message`). Fetch the relevant
    metadata with `curl -s "<url>/<location>/zarr.json"` and compare it with the schemas in
    src/ome_zarr_io/spec/0.5/schemas/ and the checks in src/ome_zarr_io/report.py.
-   When a check goes beyond the schemas, look for the rule in the spec text:
-   `curl -s https://raw.githubusercontent.com/ome/ngff/0.5.2/0.5/index.bs`. Only MUST/SHOULD/MAY
-   sentences are normative; comments in the JSON examples are not.
+   When a check goes beyond the schemas, look for the rule in the spec text,
+   spec/ngff-0.5/index.bs. Only MUST/SHOULD/MAY sentences are normative; comments in the JSON
+   examples are not.
 3. Classify each failure as one of:
    - dataset problem: the metadata really violates the OME-Zarr 0.5 spec;
    - library bug: the metadata is valid but ome-zarr-io rejects it or crashes (exit 2 with a traceback);

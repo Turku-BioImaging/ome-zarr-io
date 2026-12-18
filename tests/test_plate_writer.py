@@ -219,6 +219,18 @@ class TestPartialPlate:
         with pytest.raises(ValidationError):
             plate.close()
 
+    def test_close_runs_the_same_checks_as_validate(self, plate_path):
+        """Not just the plate/well schemas: a broken field image is caught too."""
+        plate = PlateWriter(plate_path, rows=["A"], columns=["1"])
+        plate.add_field("A", "1", image(), DIMS, UNITS)
+        field = zarr.open_group(str(plate_path / "A" / "1" / "0"))
+        ome = dict(field.attrs["ome"])
+        scale = ome["multiscales"][0]["datasets"][0]["coordinateTransformations"][0]
+        scale["scale"] = [0.0 for _ in scale["scale"]]
+        field.attrs["ome"] = ome
+        with pytest.raises(ValidationError, match="scale values must be positive"):
+            plate.close()
+
 
 class TestEmptyRowsAndColumns:
     """NGFF 0.5 (plate metadata): every physical row and column MUST be defined, even

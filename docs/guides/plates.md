@@ -35,5 +35,5 @@ with PlateWriter(
 - By default every field must match the first one in dims, axes and channels. Pass `check_consistency=False` to allow
   mixed fields.
 - `add_field` returns the field's `Writer`, so you can attach labels with `add_labels`.
-- Leaving the `with` block validates the plate and all wells against the schemas. Without `with`, call `plate.close()`.
+- Leaving the `with` block validates the whole plate (plate, wells, fields and their labels) with `ome_zarr_io.validate()`, and raises `ValidationError` if anything is invalid. Without `with`, call `plate.close()`.
 - `overwrite=True` replaces an existing plate.

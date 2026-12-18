@@ -367,12 +367,27 @@ def _check_channels(
     def add(path: str, message: str) -> None:
         issues.append(ValidationIssue(f"ome.omero.{path}", message, location))
 
-    names = [a.get("name") for a in axes]
-    if "c" not in names:
-        add("channels", "omero channels are present but there is no 'c' axis")
+    # The spec ties the channel axis to its type, not its name, and makes it optional
+    # ("MAY contain one additional entry of type:channel"). Without one, the image has a
+    # single channel, so a single omero channel describes it.
+    c_index = next(
+        (
+            i
+            for i, a in enumerate(axes)
+            if a.get("type") == "channel"
+            or (a.get("type") is None and a.get("name") == "c")
+        ),
+        None,
+    )
+    if c_index is None:
+        if len(channels) > 1:
+            add(
+                "channels",
+                f"{len(channels)} channels described but there is no channel axis, "
+                "so the image has 1 channel",
+            )
     else:
         shape = getattr(levels[0], "shape", None) if levels else None
-        c_index = names.index("c")
         if (
             shape is not None
             and c_index < len(shape)
@@ -380,7 +395,7 @@ def _check_channels(
         ):
             add(
                 "channels",
-                f"{len(channels)} channels described but the 'c' axis has "
+                f"{len(channels)} channels described but the channel axis has "
                 f"{shape[c_index]} entries",
             )
 

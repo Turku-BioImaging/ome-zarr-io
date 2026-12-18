@@ -15,7 +15,7 @@ lives in `docs/` (`guides/`, `api/`).
 For the NGFF (OME-Zarr 0.5) spec, refer to the pages in https://ngff.openmicroscopy.org/specifications/0.5/index.html
 
 Reference datasets that this project can validate against:
--https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0010/76-45.ome.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0010/76-45.ome.zarr
 - https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0090/190129.zarr
 - https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0066/ExpD_chicken_embryo_MIP.ome.zarr
 - https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0066/ExpA_VIP_ASLM_on.zarr

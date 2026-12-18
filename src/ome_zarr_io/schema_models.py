@@ -125,7 +125,7 @@ class Axis:
     type: Optional[str] = None
     unit: Optional[str] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate axis type and unit."""
         if self.type is not None:
             # Validate known types
@@ -177,7 +177,7 @@ class ScaleTransformation(CoordinateTransformation):
     scale: list[float]
     type: str = field(default="scale", init=False)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate scale transformation."""
         if len(self.scale) < 2:
             raise ValueError("Scale array must have at least 2 elements")
@@ -194,7 +194,7 @@ class TranslationTransformation(CoordinateTransformation):
     translation: list[float]
     type: str = field(default="translation", init=False)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate translation transformation."""
         if len(self.translation) < 2:
             raise ValueError("Translation array must have at least 2 elements")
@@ -213,7 +213,7 @@ class Dataset:
         Union[ScaleTransformation, TranslationTransformation]
     ]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate dataset."""
         if not self.coordinateTransformations:
             raise ValueError("At least one coordinate transformation is required")
@@ -314,7 +314,7 @@ class Multiscale:
         List[Union[ScaleTransformation, TranslationTransformation]]
     ] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate multiscale."""
         if not self.datasets:
             raise ValueError("At least one dataset is required")
@@ -330,7 +330,7 @@ class Multiscale:
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary representation."""
-        result = {
+        result: Dict[str, Any] = {
             "datasets": [d.to_dict() for d in self.datasets],
             "axes": [
                 {
@@ -361,22 +361,22 @@ class OMEMetadata:
     version: str
     omero: Optional[Omero] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate OME metadata."""
         if not self.multiscales:
             raise ValueError("At least one multiscale is required")
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary representation."""
-        result = {
+        result: Dict[str, Any] = {
             "multiscales": [m.to_dict() for m in self.multiscales],
             "version": self.version,
         }
 
         if self.omero is not None:
-            omero_dict = {"channels": []}
+            omero_dict: Dict[str, List[Dict[str, Any]]] = {"channels": []}
             for channel in self.omero.channels:
-                channel_dict = {}
+                channel_dict: Dict[str, Any] = {}
                 if channel.window is not None:
                     channel_dict["window"] = {
                         "start": channel.window.start,
@@ -420,7 +420,9 @@ class OMEZarrImageMetadata:
             datasets = []
             for ds_data in ms_data["datasets"]:
                 # Parse coordinate transformations
-                coord_transforms = []
+                coord_transforms: List[
+                    Union[ScaleTransformation, TranslationTransformation]
+                ] = []
                 for ct_data in ds_data["coordinateTransformations"]:
                     if ct_data["type"] == "scale":
                         coord_transforms.append(
@@ -451,16 +453,18 @@ class OMEZarrImageMetadata:
                 )
 
             # Parse coordinate transformations if present
-            coord_transforms = None
+            ms_transforms: Optional[
+                List[Union[ScaleTransformation, TranslationTransformation]]
+            ] = None
             if "coordinateTransformations" in ms_data:
-                coord_transforms = []
+                ms_transforms = []
                 for ct_data in ms_data["coordinateTransformations"]:
                     if ct_data["type"] == "scale":
-                        coord_transforms.append(
+                        ms_transforms.append(
                             ScaleTransformation(scale=ct_data["scale"])
                         )
                     elif ct_data["type"] == "translation":
-                        coord_transforms.append(
+                        ms_transforms.append(
                             TranslationTransformation(
                                 translation=ct_data["translation"]
                             )
@@ -471,7 +475,7 @@ class OMEZarrImageMetadata:
                     datasets=datasets,
                     axes=axes,
                     name=ms_data.get("name"),
-                    coordinateTransformations=coord_transforms,
+                    coordinateTransformations=ms_transforms,
                 )
             )
 
@@ -648,7 +652,7 @@ def create_tzyx_axes(
 def create_tcyx_axes(
     pixel_size_x: float, pixel_size_y: float, unit: str = "micrometer"
 ) -> List[Axis]:
-    """Create axes for time-series multichannel 2D images (T, C, Y, X) from TCZYX dimension order."""
+    """Create axes for time-series multichannel 2D images (T, C, Y, X)."""
     return create_axes("tcyx", pixel_size_x, pixel_size_y, unit=unit)
 
 
@@ -658,7 +662,7 @@ def create_tczyx_axes(
     pixel_size_z: float,
     unit: str = "micrometer",
 ) -> List[Axis]:
-    """Create axes for time-series multichannel 3D images (T, C, Z, Y, X) - maximum dimensions from TCZYX order."""
+    """Create axes for time-series multichannel 3D images (T, C, Z, Y, X)."""
     return create_axes("tczyx", pixel_size_x, pixel_size_y, pixel_size_z, unit=unit)
 
 

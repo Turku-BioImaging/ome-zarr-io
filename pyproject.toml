@@ -70,6 +70,8 @@ dev = [
     "black",
     "flake8",
     "mypy",
+    "types-jsonschema",
+    "scipy-stubs",
     "pre-commit",
 ]
 docs = [
@@ -96,7 +98,7 @@ ome_zarr_io = ["spec/*/schemas/*.schema"]
 
 [tool.black]
 line-length = 88
-target-version = ['py311', 'py312', 'py313']
+target-version = ['py311', 'py312', 'py313', 'py314']
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -106,13 +108,16 @@ python_functions = "test_*"
 addopts = [
     "--strict-markers",
     "--strict-config",
-    "--verbose",
 ]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "integration: marks tests as integration tests",
 ]
+# Any warning fails a test; expect intended ones with pytest.warns.
 filterwarnings = [
+    "error",
+    # tests still cover the deprecated Omero / omero_metadata path
+    "ignore:.*is deprecated; describe channels:DeprecationWarning",
     "ignore::DeprecationWarning:jsonschema.*",
 ]
 
@@ -132,7 +137,8 @@ exclude_lines = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+# No python_version: mypy checks against the interpreter it runs on. numpy's
+# stubs use syntax that needs 3.12+, so CI runs mypy on 3.13.
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

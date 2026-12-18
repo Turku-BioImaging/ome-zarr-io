@@ -3,7 +3,8 @@
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from types import TracebackType
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Union
 
 import dask.array as da
 import numpy as np
@@ -11,6 +12,7 @@ import zarr
 
 from jsonschema.exceptions import ValidationError
 
+from ._zarr_typing import attrs_of, group_at
 from .validator import OMEZarrValidator
 from .writer import Writer
 
@@ -244,7 +246,9 @@ class PlateWriter:
             labels = [c.label for c in writer._channel_specs]
         elif writer.omero_metadata is not None:
             labels = [c.label for c in writer.omero_metadata.channels]
-        n_channels = writer.image.shape[writer.dims.index("c")] if "c" in writer.dims else 0
+        n_channels = (
+            writer.image.shape[writer.dims.index("c")] if "c" in writer.dims else 0
+        )
         return tuple(writer.dims), list(writer.axes), [n_channels, labels]
 
     def _check_consistent(self, writer: Writer, where: str) -> None:
@@ -258,9 +262,7 @@ class PlateWriter:
         elif axes != ref_axes:
             problems.append(f"axes {axes} != {ref_axes}")
         if channels != ref_channels:
-            problems.append(
-                f"channels (count, labels) {channels} != {ref_channels}"
-            )
+            problems.append(f"channels (count, labels) {channels} != {ref_channels}")
         if problems:
             raise ValueError(
                 f"field {where} is inconsistent with the first field of the plate: "
@@ -302,15 +304,20 @@ class PlateWriter:
         if not self._wells:
             raise ValueError("plate has no fields; call add_field at least once")
         validator = OMEZarrValidator()
-        validator.validate_plate_metadata(dict(self._root.attrs))
+        validator.validate_plate_metadata(attrs_of(self._root))
         for row, column in self._wells:
-            well_group = self._root[row][column]
-            validator.validate_well_metadata(dict(well_group.attrs))
+            well_group = group_at(group_at(self._root, row), column)
+            validator.validate_well_metadata(attrs_of(well_group))
 
     def __enter__(self) -> "PlateWriter":
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> None:
+    def __exit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc: Optional[BaseException],
+        tb: Optional[TracebackType],
+    ) -> None:
         # Don't mask an exception from the with-body with a validation error.
         if exc_type is None:
             self.close()

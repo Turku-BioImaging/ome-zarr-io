@@ -1,11 +1,9 @@
 """Test the write() method functionality."""
 
-from typing import List, Union
 import numpy as np
 import zarr
 
 from ome_zarr_io.writer import Writer
-from ome_zarr_io.schema_models import ScaleTransformation, TranslationTransformation
 
 
 class TestWriteMethod:

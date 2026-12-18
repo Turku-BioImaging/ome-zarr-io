@@ -33,11 +33,6 @@ case "${1:-test}" in
         echo "Running fast tests only (excluding slow tests)..."
         run_command "pytest tests/ -v -m 'not slow'"
         ;;
-    "examples")
-        echo "Running examples..."
-        run_command "python examples/schema_example.py"
-        run_command "python examples/integration_example.py"
-        ;;
     "lint")
         echo "Running linting checks..."
         if command -v flake8 &> /dev/null; then
@@ -54,17 +49,17 @@ case "${1:-test}" in
     "format")
         echo "Formatting code..."
         if command -v black &> /dev/null; then
-            run_command "black src/ tests/ examples/"
+            run_command "black src/ tests/"
         else
             echo "black not found, skipping..."
         fi
         ;;
     "all")
-        echo "Running full test suite..."
+        echo "Running every check..."
+        run_command "black --check src/ tests/"
+        run_command "flake8 src/ tests/"
+        run_command "mypy src/"
         run_command "pytest tests/ --cov=src/ome_zarr_io --cov-report=term-missing"
-        echo "Running examples..."
-        run_command "python examples/schema_example.py"
-        run_command "python examples/integration_example.py"
         ;;
     "help")
         echo "Usage: $0 [command]"
@@ -73,10 +68,9 @@ case "${1:-test}" in
         echo "  test, (default)  - Run basic tests"
         echo "  cov, coverage    - Run tests with coverage"
         echo "  fast            - Run fast tests only (excluding slow tests)"
-        echo "  examples        - Run example scripts"
         echo "  lint            - Run linting checks"
         echo "  format          - Format code with black"
-        echo "  all             - Run tests, coverage, and examples"
+        echo "  all             - Run format check, lint, type check and tests with coverage"
         echo "  help            - Show this help"
         ;;
     *)

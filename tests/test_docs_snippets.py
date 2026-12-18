@@ -86,8 +86,13 @@ def test_snippets_are_found():
     found = {page_id(p): extract_snippets(p) for p in PAGES}
     python_blocks = sum(1 for s in found.values() for x in s if x.language == "python")
     assert python_blocks >= 8, found
-    for page in ("README.md", "docs/index.md", "docs/guides/writing-images.md",
-                 "docs/guides/plates.md", "docs/guides/reading.md"):
+    for page in (
+        "README.md",
+        "docs/index.md",
+        "docs/guides/writing-images.md",
+        "docs/guides/plates.md",
+        "docs/guides/reading.md",
+    ):
         assert page in found, f"{page} has no runnable snippets"
 
 
@@ -103,9 +108,9 @@ def test_extraction_handles_skip_marker_and_languages(tmp_path):
     )
     snippets = extract_snippets(page)
     assert [(s.language, s.line) for s in snippets] == [("python", 3), ("bash", 12)]
-    assert shell_commands("pip install x\nome-zarr-io a --strict --quiet && echo ok") == [
-        ["a", "--strict", "--quiet"]
-    ]
+    assert shell_commands(
+        "pip install x\nome-zarr-io a --strict --quiet && echo ok"
+    ) == [["a", "--strict", "--quiet"]]
 
 
 @pytest.mark.skipif(not (ROOT / "docs").is_dir(), reason="documentation not available")

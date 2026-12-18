@@ -39,9 +39,7 @@ def written_image_path(tmp_path, channel_image, label_array):
     """Write a small OME-Zarr fileset with channels and a label, return its path."""
     path = tmp_path / "test.zarr"
 
-    omero_metadata = Omero(
-        channels=[Channel(label="DAPI"), Channel(label="GFP")]
-    )
+    omero_metadata = Omero(channels=[Channel(label="DAPI"), Channel(label="GFP")])
 
     writer = Writer(
         path=path,
@@ -75,7 +73,9 @@ def _write_fileset_with_paths(path, levels, dataset_paths):
     datasets = [
         Dataset(
             path=dataset_path,
-            coordinateTransformations=[ScaleTransformation(scale=[1.0, 2.0**i, 2.0**i])],
+            coordinateTransformations=[
+                ScaleTransformation(scale=[1.0, 2.0**i, 2.0**i])
+            ],
         )
         for i, dataset_path in enumerate(dataset_paths)
     ]
@@ -90,16 +90,18 @@ def _write_fileset_with_paths(path, levels, dataset_paths):
     root = zarr.create_group(str(path), zarr_format=3)
     root.attrs.update(metadata.to_dict())
     for dataset_path, level in zip(dataset_paths, levels):
-        root.create_array(name=dataset_path, shape=level.shape, dtype=level.dtype)[:] = level
+        root.create_array(name=dataset_path, shape=level.shape, dtype=level.dtype)[
+            :
+        ] = level
 
     labels = root.create_group("labels")
     labels.attrs.update({"ome": {"version": "0.5", "labels": ["nuclei"]}})
     label_group = labels.create_group("nuclei")
-    label_group.attrs.update(
-        {"ome": {**metadata.to_dict()["ome"], "image-label": {}}}
-    )
+    label_group.attrs.update({"ome": {**metadata.to_dict()["ome"], "image-label": {}}})
     for dataset_path, level in zip(dataset_paths, levels):
-        label_group.create_array(name=dataset_path, shape=level.shape, dtype=level.dtype)[:] = level
+        label_group.create_array(
+            name=dataset_path, shape=level.shape, dtype=level.dtype
+        )[:] = level
 
 
 @pytest.fixture
@@ -198,9 +200,10 @@ class TestChannels:
         )
 
     def test_get_channel_negative_level(self, reader):
-        assert reader.get_channel("DAPI", level=-1).shape == reader.get_channel(
-            "DAPI", level=1
-        ).shape
+        assert (
+            reader.get_channel("DAPI", level=-1).shape
+            == reader.get_channel("DAPI", level=1).shape
+        )
 
     def test_get_channel_level_out_of_range_raises(self, reader):
         with pytest.raises(IndexError):
@@ -271,10 +274,19 @@ class TestValidation:
             (lambda a: a["ome"].pop("image-label"), "nuclei"),
             (lambda a: a["ome"]["image-label"].update(source="x"), "nuclei"),
         ],
-        ids=["old_version", "path_not_string", "label_no_image_label", "label_source_not_object"],
+        ids=[
+            "old_version",
+            "path_not_string",
+            "label_no_image_label",
+            "label_source_not_object",
+        ],
     )
-    def test_validate_rejects_broken_fileset(self, written_image_path, tmp_path, mutate, label):
-        broken = make_broken_copy(written_image_path, tmp_path / "broken.zarr", mutate, label)
+    def test_validate_rejects_broken_fileset(
+        self, written_image_path, tmp_path, mutate, label
+    ):
+        broken = make_broken_copy(
+            written_image_path, tmp_path / "broken.zarr", mutate, label
+        )
         reader = Reader(broken)
 
         with pytest.raises(ValidationError):
@@ -282,9 +294,14 @@ class TestValidation:
         assert reader.get_validation_errors() != []
         assert not reader.report()
 
-    def test_errors_in_label_are_found_even_if_image_is_valid(self, written_image_path, tmp_path):
+    def test_errors_in_label_are_found_even_if_image_is_valid(
+        self, written_image_path, tmp_path
+    ):
         broken = make_broken_copy(
-            written_image_path, tmp_path / "broken.zarr", lambda a: a["ome"].pop("image-label"), "nuclei"
+            written_image_path,
+            tmp_path / "broken.zarr",
+            lambda a: a["ome"].pop("image-label"),
+            "nuclei",
         )
         errors = Reader(broken).get_validation_errors()
         assert len(errors) == 1 and "image-label" in errors[0]
@@ -323,7 +340,9 @@ class TestPhysicalSize:
             path="0", coordinateTransformations=[ScaleTransformation(scale=[1.0, 1.0])]
         )
         multiscale = Multiscale(datasets=[dataset], axes=axes)
-        metadata = OMEZarrImageMetadata(ome=OMEMetadata(multiscales=[multiscale], version="0.5"))
+        metadata = OMEZarrImageMetadata(
+            ome=OMEMetadata(multiscales=[multiscale], version="0.5")
+        )
 
         import zarr
 
@@ -436,7 +455,9 @@ class TestGetLevel:
         assert lvl.physical_pixel_size == lvl.physical_voxel_size
 
     def test_levels_lists_every_level(self, reader):
-        assert [lvl.level for lvl in reader.level_transforms] == list(range(reader.n_levels))
+        assert [lvl.level for lvl in reader.level_transforms] == list(
+            range(reader.n_levels)
+        )
 
     @pytest.mark.parametrize("bad", [-1, 99])
     def test_out_of_range_raises(self, reader, bad):
@@ -481,7 +502,9 @@ def test_to_dask_uses_whole_chunk_blocks_and_matches_zarr():
     import zarr
 
     data = np.arange(1 * 512 * 512, dtype=np.uint16).reshape(1, 512, 512)
-    z = zarr.create_array(store={}, shape=data.shape, chunks=(1, 16, 16), dtype=data.dtype)
+    z = zarr.create_array(
+        store={}, shape=data.shape, chunks=(1, 16, 16), dtype=data.dtype
+    )
     z[...] = data
     arr = Reader._to_dask(z)
     assert arr.numblocks[1] * arr.numblocks[2] < (512 // 16) ** 2

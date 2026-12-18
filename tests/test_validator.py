@@ -151,15 +151,21 @@ def dotted_issues(validator, attrs, schema_type):
     ]
 
 
-def test_control_written_metadata_is_valid(validator, valid_image_attrs, valid_label_attrs):
+def test_control_written_metadata_is_valid(
+    validator, valid_image_attrs, valid_label_attrs
+):
     assert validator.validate_image_metadata(valid_image_attrs) is True
     assert validator.validate_label_metadata(valid_label_attrs) is True
 
 
 @pytest.mark.parametrize(
-    "case_id,mutate,expected", SCHEMA_IMAGE_CASES, ids=[c[0] for c in SCHEMA_IMAGE_CASES]
+    "case_id,mutate,expected",
+    SCHEMA_IMAGE_CASES,
+    ids=[c[0] for c in SCHEMA_IMAGE_CASES],
 )
-def test_image_schema_rejects_broken_metadata(validator, valid_image_attrs, case_id, mutate, expected):
+def test_image_schema_rejects_broken_metadata(
+    validator, valid_image_attrs, case_id, mutate, expected
+):
     mutate(valid_image_attrs)
 
     with pytest.raises(ValidationError):
@@ -167,37 +173,57 @@ def test_image_schema_rejects_broken_metadata(validator, valid_image_attrs, case
 
     errors = validator.get_validation_errors(valid_image_attrs, "image")
     assert errors
-    assert any(expected in text for text in dotted_issues(validator, valid_image_attrs, "image"))
+    assert any(
+        expected in text
+        for text in dotted_issues(validator, valid_image_attrs, "image")
+    )
     # The strict schema is a superset of the permissive one.
-    assert len(validator.get_validation_errors(valid_image_attrs, "strict_image")) >= len(errors)
+    assert len(
+        validator.get_validation_errors(valid_image_attrs, "strict_image")
+    ) >= len(errors)
 
 
 @pytest.mark.parametrize(
-    "case_id,mutate,expected", SCHEMA_LABEL_CASES, ids=[c[0] for c in SCHEMA_LABEL_CASES]
+    "case_id,mutate,expected",
+    SCHEMA_LABEL_CASES,
+    ids=[c[0] for c in SCHEMA_LABEL_CASES],
 )
-def test_label_schema_rejects_broken_metadata(validator, valid_label_attrs, case_id, mutate, expected):
+def test_label_schema_rejects_broken_metadata(
+    validator, valid_label_attrs, case_id, mutate, expected
+):
     mutate(valid_label_attrs)
 
     with pytest.raises(ValidationError):
         validator.validate_label_metadata(valid_label_attrs)
 
     assert validator.get_validation_errors(valid_label_attrs, "label")
-    assert any(expected in text for text in dotted_issues(validator, valid_label_attrs, "label"))
+    assert any(
+        expected in text
+        for text in dotted_issues(validator, valid_label_attrs, "label")
+    )
 
 
 @pytest.mark.parametrize(
-    "case_id,mutate,expected", SEMANTIC_IMAGE_CASES, ids=[c[0] for c in SEMANTIC_IMAGE_CASES]
+    "case_id,mutate,expected",
+    SEMANTIC_IMAGE_CASES,
+    ids=[c[0] for c in SEMANTIC_IMAGE_CASES],
 )
-def test_json_schema_alone_misses_semantic_image_errors(validator, valid_image_attrs, case_id, mutate, expected):
+def test_json_schema_alone_misses_semantic_image_errors(
+    validator, valid_image_attrs, case_id, mutate, expected
+):
     """These are invalid, but only `ome_zarr_io.validate()` catches them (see test_report)."""
     mutate(valid_image_attrs)
     assert validator.get_validation_errors(valid_image_attrs, "image") == []
 
 
 @pytest.mark.parametrize(
-    "case_id,mutate,expected", SEMANTIC_LABEL_CASES, ids=[c[0] for c in SEMANTIC_LABEL_CASES]
+    "case_id,mutate,expected",
+    SEMANTIC_LABEL_CASES,
+    ids=[c[0] for c in SEMANTIC_LABEL_CASES],
 )
-def test_json_schema_alone_misses_semantic_label_errors(validator, valid_label_attrs, case_id, mutate, expected):
+def test_json_schema_alone_misses_semantic_label_errors(
+    validator, valid_label_attrs, case_id, mutate, expected
+):
     mutate(valid_label_attrs)
     assert validator.get_validation_errors(valid_label_attrs, "label") == []
 
@@ -207,7 +233,9 @@ def test_iter_issues_returns_structured_paths(validator, valid_image_attrs):
 
     issues = validator.iter_issues(valid_image_attrs, "image")
 
-    assert issues == [(("ome", "multiscales", 0, "datasets", 0, "path"), "0 is not of type 'string'")]
+    assert issues == [
+        (("ome", "multiscales", 0, "datasets", 0, "path"), "0 is not of type 'string'")
+    ]
 
 
 def test_iter_issues_unknown_schema_type_raises(validator, valid_image_attrs):

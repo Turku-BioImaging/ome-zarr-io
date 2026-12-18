@@ -19,15 +19,13 @@ class OMEZarrValidator:
             schema_version: The OME-Zarr schema version to use (default: "0.5")
         """
         self.schema_version = schema_version
-        self._schemas = {}
+        self._schemas: Dict[str, Dict[str, Any]] = {}
         self._registry = Registry()
         self._load_schemas()
 
     def _load_schemas(self) -> None:
         """Load all schema files and create a registry for resolving $ref links."""
-        schema_path = (
-            Path(__file__).parent / "spec" / self.schema_version / "schemas"
-        )
+        schema_path = Path(__file__).parent / "spec" / self.schema_version / "schemas"
 
         # Load all schema files
         for schema_file in schema_path.glob("*.schema"):
@@ -44,6 +42,13 @@ class OMEZarrValidator:
                 Resource.from_contents(schema, default_specification=DRAFT202012),
             )
             for schema_id, schema in self._schemas.items()
+        )
+
+    def _schema_id(self, schema_type: str) -> str:
+        """The ``$id`` of the bundled schema for ``schema_type``, e.g. "image"."""
+        return (
+            f"https://ngff.openmicroscopy.org/{self.schema_version}"
+            f"/schemas/{schema_type}.schema"
         )
 
     def validate_metadata(
@@ -63,7 +68,7 @@ class OMEZarrValidator:
             ValidationError: If validation fails
             ValueError: If schema type is not found
         """
-        schema_id = f"https://ngff.openmicroscopy.org/{self.schema_version}/schemas/{schema_type}.schema"
+        schema_id = self._schema_id(schema_type)
 
         if schema_id not in self._schemas:
             raise ValueError(f"Schema type '{schema_type}' not found")
@@ -141,7 +146,7 @@ class OMEZarrValidator:
         Raises:
             ValueError: If schema type is not found
         """
-        schema_id = f"https://ngff.openmicroscopy.org/{self.schema_version}/schemas/{schema_type}.schema"
+        schema_id = self._schema_id(schema_type)
 
         if schema_id not in self._schemas:
             raise ValueError(f"Schema type '{schema_type}' not found")

@@ -35,9 +35,7 @@ def test_init_with_numpy_array(temp_dir, sample_2d_image):
     dims = ["y", "x"]
     axis_units = {"y": "micrometer", "x": "micrometer"}
 
-    writer = Writer(
-        path=path, image=sample_2d_image, dims=dims, axis_units=axis_units
-    )
+    writer = Writer(path=path, image=sample_2d_image, dims=dims, axis_units=axis_units)
 
     assert writer.path == Path(path)
     assert isinstance(writer.image, da.Array)  # Should be converted to dask
@@ -161,9 +159,7 @@ def test_write_method_works(temp_dir, sample_2d_image):
     dims = ["y", "x"]
     axis_units = {"y": "micrometer", "x": "micrometer"}
 
-    writer = Writer(
-        path=path, image=sample_2d_image, dims=dims, axis_units=axis_units
-    )
+    writer = Writer(path=path, image=sample_2d_image, dims=dims, axis_units=axis_units)
 
     # Should not raise an exception
     writer.write()
@@ -178,9 +174,7 @@ def test_3d_image_initialization(temp_dir, sample_3d_image):
     dims = ["z", "y", "x"]
     axis_units = {"z": "micrometer", "y": "micrometer", "x": "micrometer"}
 
-    writer = Writer(
-        path=path, image=sample_3d_image, dims=dims, axis_units=axis_units
-    )
+    writer = Writer(path=path, image=sample_3d_image, dims=dims, axis_units=axis_units)
 
     assert writer.image.shape == sample_3d_image.shape
     assert writer.dims == dims
@@ -212,9 +206,7 @@ def test_write_without_zarr_backend(temp_dir, sample_2d_image):
     dims = ["y", "x"]
     axis_units = {"y": "micrometer", "x": "micrometer"}
 
-    writer = Writer(
-        path=path, image=sample_2d_image, dims=dims, axis_units=axis_units
-    )
+    writer = Writer(path=path, image=sample_2d_image, dims=dims, axis_units=axis_units)
 
     baseline = copy.deepcopy(zarr.config.get("codec_pipeline"))
 
@@ -298,7 +290,12 @@ def test_add_labels_singleton_channel_axis(temp_dir):
         path=path,
         image=np.zeros((2, 3, 4, 32, 32), dtype=np.uint16),
         dims=["t", "c", "z", "y", "x"],
-        axis_units={"t": "second", "z": "micrometer", "y": "micrometer", "x": "micrometer"},
+        axis_units={
+            "t": "second",
+            "z": "micrometer",
+            "y": "micrometer",
+            "x": "micrometer",
+        },
         downscale_levels=2,
     )
     writer.write()
@@ -366,7 +363,8 @@ def test_add_labels_source_level_errors(temp_dir):
     with pytest.raises(ValueError, match="does not match image level 1"):
         w.add_labels(name="b", array=np.zeros((3, 5, 9, 9), np.uint8), source_level=1)
     with pytest.raises(TypeError, match="source_level"):
-        w.add_labels(name="c", array=np.zeros((3, 5, 17, 17), np.uint8), source_level=1.0)  # type: ignore
+        labels = np.zeros((3, 5, 17, 17), np.uint8)
+        w.add_labels(name="c", array=labels, source_level=1.0)  # type: ignore
 
 
 def test_add_labels_rejects_bool_with_source_level(temp_dir):
@@ -432,7 +430,11 @@ class TestLabelLevelCount:
 
     def image(self, path, size=64, **kwargs):
         writer = Writer(
-            path, np.zeros((size, size), dtype=np.uint8), ["y", "x"], self.UNITS, **kwargs
+            path,
+            np.zeros((size, size), dtype=np.uint8),
+            ["y", "x"],
+            self.UNITS,
+            **kwargs,
         )
         writer.write()
         return writer
@@ -462,7 +464,11 @@ class TestLabelLevelCount:
         self.image(path, downscale_levels=3)
         for name, kwargs in (("default", {}), ("other", {"downscale_levels": 1})):
             other = Writer(
-                path, np.zeros((64, 64), dtype=np.uint8), ["y", "x"], self.UNITS, **kwargs
+                path,
+                np.zeros((64, 64), dtype=np.uint8),
+                ["y", "x"],
+                self.UNITS,
+                **kwargs,
             )
             other.add_labels(name, self.mask())
             assert self.levels(path / "labels" / name) == 4
@@ -494,7 +500,9 @@ class TestLabelLevelCount:
         writer = self.image(path, downscale_levels=2)
         writer.add_labels("mask", self.mask(), downscale_factor=4)
         assert self.levels(path / "labels" / "mask") == 3
-        shapes = [zarr.open_array(str(path / "labels/mask" / str(i))).shape for i in range(3)]
+        shapes = [
+            zarr.open_array(str(path / "labels/mask" / str(i))).shape for i in range(3)
+        ]
         assert shapes == [(64, 64), (16, 16), (4, 4)]
 
     def test_downscale_factor_that_cannot_reach_the_count_is_rejected(self, tmp_path):
@@ -567,7 +575,10 @@ class TestLabelDtype:
 
     def test_bool_is_rejected_with_a_conversion_hint(self, writer):
         mask = np.ones((32, 32), dtype=bool)
-        with pytest.raises(ValueError, match=r'got bool\. Boolean masks are not accepted.*astype\("uint8"\)'):
+        with pytest.raises(
+            ValueError,
+            match=r'got bool\. Boolean masks are not accepted.*astype\("uint8"\)',
+        ):
             writer.add_labels("mask", mask)
         assert not (writer.path / "labels").exists()
         writer.add_labels("mask", mask.astype("uint8"))  # the suggested fix works

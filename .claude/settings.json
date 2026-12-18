@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pytest *)",
+      "Bash(black *)",
+      "Bash(flake8 *)",
+      "Bash(mypy *)",
+      "Bash(make check)",
+      "Bash(make test*)",
+      "Bash(make docs)",
+      "Bash(venv/bin/python -m pytest *)",
+      "Bash(venv/bin/python -m black *)",
+      "Bash(venv/bin/python -m flake8 *)",
+      "Bash(venv/bin/python -m mypy *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git switch *)"
+    ]
+  }
+}

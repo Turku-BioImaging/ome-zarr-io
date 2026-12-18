@@ -3,7 +3,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeGuard, Union
 
 import zarr
 from jsonschema.exceptions import ValidationError
@@ -492,11 +492,13 @@ def _child_group(group: zarr.Group, path: str) -> Optional[zarr.Group]:
     return node if isinstance(node, zarr.Group) else None
 
 
-def _is_int(value: Any) -> bool:
+def _is_int(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _version_issues(ome: Any, expected: Optional[str], location: str) -> List[ValidationIssue]:
+def _version_issues(
+    ome: Any, expected: Optional[str], location: str
+) -> List[ValidationIssue]:
     """NGFF 0.5: the OME-Zarr version MUST be consistent within a hierarchy."""
     if expected is None or not isinstance(ome, dict):
         return []
@@ -536,7 +538,11 @@ def _inspect_image(
 
     multiscale = _first_multiscale(ome)
     raw_axes = multiscale.get("axes")
-    axes = [a for a in raw_axes if isinstance(a, dict)] if isinstance(raw_axes, list) else []
+    axes = (
+        [a for a in raw_axes if isinstance(a, dict)]
+        if isinstance(raw_axes, list)
+        else []
+    )
     levels, level_issues = _describe_levels(group, multiscale, location)
     issues.extend(level_issues)
     channels = _describe_channels(ome)
@@ -599,7 +605,9 @@ def _check_well(
         item = f"ome.well.images.{i}"
         if path in seen:
             issues.append(
-                ValidationIssue(f"{item}.path", f"duplicate image path '{path}'", location)
+                ValidationIssue(
+                    f"{item}.path", f"duplicate image path '{path}'", location
+                )
             )
             continue
         seen.add(path)
@@ -689,8 +697,10 @@ def _check_plate(
         if isinstance(acquisitions, list)
         else []
     )
-    for dup in sorted({i for i in acquisition_ids if _is_int(i) and acquisition_ids.count(i) > 1}):
-        add("acquisitions", f"duplicate acquisition id {dup}")
+    for dup_id in sorted(
+        {i for i in acquisition_ids if _is_int(i) and acquisition_ids.count(i) > 1}
+    ):
+        add("acquisitions", f"duplicate acquisition id {dup_id}")
 
     wells = plate.get("wells")
     seen: set = set()

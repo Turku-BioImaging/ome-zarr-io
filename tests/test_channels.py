@@ -284,7 +284,9 @@ def test_explicit_colors_are_kept_and_avoided(tmp_path):
 
 
 def test_dict_entries_without_color_get_one(tmp_path):
-    p = make(tmp_path, data(2), channels=[{"label": "a"}, {"label": "b", "window": None}])
+    p = make(
+        tmp_path, data(2), channels=[{"label": "a"}, {"label": "b", "window": None}]
+    )
     assert all(HEX.match(c.color) for c in channels_of(p))
 
 

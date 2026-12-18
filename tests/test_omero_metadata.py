@@ -2,12 +2,11 @@
 
 import numpy as np
 import tempfile
-import pytest
 from pathlib import Path
 import zarr
 
 from ome_zarr_io.writer import Writer
-from ome_zarr_io.schema_models import Omero, Channel, Window, create_axes
+from ome_zarr_io.schema_models import Omero, Channel, Window
 
 
 class TestOmeroMetadata:

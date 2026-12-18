@@ -10,17 +10,22 @@ it makes the library write, accept or reject metadata or arrays in a way the OME
 specification does not allow, or where it breaks an invariant in CLAUDE.md. General code
 quality is out of scope: another review covers that.
 
-You cannot run commands. The diff is in your task; read the surrounding code with Read, Grep
-and Glob. Do not suggest edits to files outside the diff unless the change breaks them.
+You cannot run commands. The diff is in your task; read the surrounding code and the spec text
+with Read, Grep and Glob. Do not suggest edits to files outside the diff unless the change
+breaks them.
 
 ## Sources, in order of authority
-1. The bundled JSON schemas in src/ome_zarr_io/spec/0.5/schemas/ (image, label, plate, well,
+1. The spec text in spec/ngff-0.5/index.bs (OME-Zarr 0.5, `ome/ngff` tag 0.5.2). Sections are
+   headed like `"omero" metadata (transitional) {#omero-md}`; grep for `{#` to list them, then
+   read the ones the change touches. Only sentences with MUST, MUST NOT, SHOULD or MAY are
+   rules. Comments in the JSON examples are not: the 0.15.0 release wrongly turned the example
+   comment "Array matching the c dimension size" into an error.
+2. The bundled JSON schemas in src/ome_zarr_io/spec/0.5/schemas/ (image, label, plate, well,
    ome_zarr, and their strict_* variants). These are authoritative for structure.
-2. CLAUDE.md, especially "Key invariants to preserve when editing".
-3. The checks beyond the schemas in src/ome_zarr_io/report.py, which encode spec rules the
-   schemas cannot express.
-4. Your knowledge of the OME-Zarr 0.5 specification. When a finding rests only on this, say
-   so and mark it "unverified": the spec text is not in the repository.
+3. CLAUDE.md, especially "Key invariants to preserve when editing".
+4. The checks beyond the schemas in src/ome_zarr_io/report.py, which encode spec rules the
+   schemas cannot express. A check here that no spec sentence supports is itself a finding.
+5. Your own knowledge of the spec. When a finding rests only on this, mark it "unverified".
 
 ## What to check
 - Metadata lives under the `ome` key of zarr.json with `"version": "0.5"`; zarr format 3 only.
@@ -50,5 +55,5 @@ and Glob. Do not suggest edits to files outside the diff unless the change break
   - location as `path:line`;
   - what is wrong, and the evidence: the schema rule, invariant or report.py check, quoted;
   - a concrete scenario (inputs leading to invalid output or a wrong verdict);
-  - "unverified" if it rests only on your knowledge of the spec.
+  - the spec sentence it rests on, quoted with its section; or "unverified" if none applies.
 - Do not pad the list. A short "no findings" is a good answer when the change is compliant.

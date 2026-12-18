@@ -1,3 +1,6 @@
+# Third-party files kept byte-for-byte as published (see spec/ngff-0.5/NOTICE.md).
+exclude: ^spec/
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.4.0

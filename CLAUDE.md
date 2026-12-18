@@ -12,18 +12,17 @@ schemas live under `src/ome_zarr_io/spec/0.5/schemas/`. User documentation (Sphi
 lives in `docs/` (`guides/`, `api/`).
 
 ## Reference
-For the NGFF (OME-Zarr 0.5) spec, refer to the pages in https://ngff.openmicroscopy.org/specifications/0.5/index.html
 
-Reference datasets that this project can validate against:
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0010/76-45.ome.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0090/190129.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0066/ExpD_chicken_embryo_MIP.ome.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0066/ExpA_VIP_ASLM_on.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0062A/6001240_labels.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0157/Asterella%20gracilis%20SWE/IMG_1033-1112%20Asterella%20gracilis%20(Mannia%20gracilis)%20stature.ome.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0051/180712_H2B_22ss_Courtney1_20180712-163837_p00_c00_preview.zarr
-- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0026/3.66.9-6.141020_15-41-29.00.ome.zarr
-
+- OME-Zarr (NGFF) 0.5 spec: the text is in `spec/ngff-0.5/index.bs`, copied unmodified from
+  `ome/ngff` tag 0.5.2 (see `NOTICE.md` there; it is not part of the package). Read and grep
+  it there rather than fetching
+  https://ngff.openmicroscopy.org/specifications/0.5/index.html, which renders client-side and
+  comes back empty. Only `MUST`/`SHOULD`/`MAY` sentences are normative; comments in its JSON
+  examples are not.
+- Subagents live in `.claude/agents/`: `samples-validator` (validates the reference IDR
+  datasets listed in its own file; run it before a release or after changes to `report.py`)
+  and `spec-reviewer` (reviews a diff for spec compliance and the invariants below; it cannot
+  run commands, so pass it the diff).
 
 ## Commands
 

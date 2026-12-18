@@ -1,6 +1,6 @@
 # Makefile for ome-zarr-io
 
-.PHONY: help install install-dev test test-cov lint format clean docs
+.PHONY: help install install-dev test test-cov test-fast lint format format-check check clean docs
 
 help:  ## Show this help message
 	@echo "Available commands:"
@@ -26,10 +26,12 @@ lint:  ## Run linting
 	mypy src/
 
 format:  ## Format code
-	black src/ tests/ examples/
+	black src/ tests/
 
 format-check:  ## Check code formatting
-	black --check src/ tests/ examples/
+	black --check src/ tests/
+
+check: format-check lint test  ## Run every check CI runs (format, lint, types, tests)
 
 docs:  ## Build the documentation site (fails on warnings)
 	sphinx-build -W --keep-going -b html docs docs/_build/html
@@ -44,13 +46,3 @@ clean:  ## Clean up build artifacts
 	rm -rf docs/_build/
 	find . -type d -name __pycache__ -delete
 	find . -type f -name "*.pyc" -delete
-
-example:  ## Run schema example
-	python examples/schema_example.py
-
-example-integration:  ## Run integration example
-	python examples/integration_example.py
-
-all-examples:  ## Run all examples
-	python examples/schema_example.py
-	python examples/integration_example.py

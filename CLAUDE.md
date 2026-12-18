@@ -20,7 +20,9 @@ lives in `docs/` (`guides/`, `api/`).
   sentences are normative; comments in its JSON examples are not.
 - Subagents live in `.claude/agents/`: `samples-validator` (validates the reference IDR
   datasets listed in its own file; run it before a release or after changes to `report.py`)
-  and `spec-reviewer` (reviews a diff for spec compliance and the invariants below).
+  and `spec-reviewer` (reviews a diff for spec compliance and the invariants below; it cannot
+  run commands or fetch URLs, so pass it the diff and the relevant spec sections quoted from
+  `index.bs`).
 
 ## Commands
 

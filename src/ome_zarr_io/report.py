@@ -9,7 +9,7 @@ from collections.abc import Sequence
 import zarr
 from jsonschema.exceptions import ValidationError
 
-from .validator import OMEZarrValidator
+from ._validator import OMEZarrValidator
 
 
 @dataclass

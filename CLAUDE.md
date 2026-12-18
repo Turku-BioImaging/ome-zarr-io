@@ -11,6 +11,20 @@ zarr-python v3 (zarr format 3 only). Package name on PyPI: `ome-zarr-io`; import
 schemas live under `src/ome_zarr_io/spec/0.5/schemas/`. User documentation (Sphinx + MyST)
 lives in `docs/` (`guides/`, `api/`).
 
+## Reference
+For the NGFF (OME-Zarr 0.5) spec, refer to the pages in https://ngff.openmicroscopy.org/specifications/0.5/index.html
+
+Reference datasets that this project can validate against:
+-https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0010/76-45.ome.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0090/190129.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0066/ExpD_chicken_embryo_MIP.ome.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0066/ExpA_VIP_ASLM_on.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0062A/6001240_labels.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0157/Asterella%20gracilis%20SWE/IMG_1033-1112%20Asterella%20gracilis%20(Mannia%20gracilis)%20stature.ome.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0051/180712_H2B_22ss_Courtney1_20180712-163837_p00_c00_preview.zarr
+- https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0026/3.66.9-6.141020_15-41-29.00.ome.zarr
+
+
 ## Commands
 
 ```bash

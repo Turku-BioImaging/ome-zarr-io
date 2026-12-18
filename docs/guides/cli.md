@@ -21,7 +21,10 @@ Then validate it:
 ```bash
 ome-zarr-io validate example.ome.zarr                  # human-readable summary
 ome-zarr-io validate example.ome.zarr --strict --quiet && echo ok
+ome-zarr-io validate example.ome.zarr --json --max-workers 4
 ```
+
+`--max-workers N` sets how many wells and fields of a plate are read at once (default 16).
 
 Exit status is `0` if valid, `1` if invalid, and `2` on a usage error or if the target cannot be read.
 Remote URLs need `pip install "ome-zarr-io[remote]"`.

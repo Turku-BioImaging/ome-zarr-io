@@ -203,7 +203,13 @@ class TestInvalidLabelMetadata:
         # add_labels rejects float arrays, so write a valid label and replace its data.
         writer.add_labels(name="floaty", array=np.zeros((20, 20), dtype=np.uint8))
         label = zarr.open_group(str(path / "labels" / "floaty"), mode="a")
-        label.create_array("0", shape=(20, 20), dtype=np.float32, overwrite=True)
+        label.create_array(
+            "0",
+            shape=(20, 20),
+            dtype=np.float32,
+            dimension_names=["y", "x"],
+            overwrite=True,
+        )
 
         report = validate(path)
         assert not report
@@ -634,7 +640,9 @@ def labelled(tmp_path):
 def retype_label(path, dtype, name="mask"):
     """Replace level 0 of a label with an array of another dtype."""
     label = zarr.open_group(str(path / "labels" / name), mode="a")
-    label.create_array("0", shape=(32, 32), dtype=dtype, overwrite=True)
+    label.create_array(
+        "0", shape=(32, 32), dtype=dtype, dimension_names=["y", "x"], overwrite=True
+    )
 
 
 class TestLabelDtype:
@@ -716,3 +724,158 @@ class TestLabelLevelCount:
         report = validate(labelled)
         assert not report
         assert all(i.location == "image" for i in report.errors)
+
+
+# --- arrays vs metadata: dimension_names and shapes (issue #45) -----------
+def edit_array_meta(array_path, change):
+    """Rewrite the `zarr.json` of the array at `array_path` in place."""
+    file = array_path / "zarr.json"
+    meta = json.loads(file.read_text())
+    change(meta)
+    file.write_text(json.dumps(meta))
+
+
+def drop_dimension_names(meta):
+    meta.pop("dimension_names")
+
+
+def swap_dimension_names(meta):
+    meta["dimension_names"] = ["c", "x", "y"]
+
+
+def edit_scale(group_path, level, values):
+    def change(ome):
+        dataset = ome["multiscales"][0]["datasets"][level]
+        dataset["coordinateTransformations"][0]["scale"] = values
+
+    edit_ome(group_path, change)
+
+
+class TestDimensionNames:
+    def test_written_filesets_are_valid(self, valid_fileset, plate):
+        assert validate(valid_fileset).is_valid
+        assert validate(plate).is_valid
+
+    def test_missing_dimension_names(self, valid_fileset):
+        edit_array_meta(valid_fileset / "1", drop_dimension_names)
+        report = validate(valid_fileset)
+        (issue,) = report.errors
+        assert issue.location == "image"
+        assert issue.path == "ome.multiscales.0.datasets.1.path"
+        assert "no dimension_names" in issue.message
+
+    def test_dimension_names_in_another_order(self, valid_fileset):
+        edit_array_meta(valid_fileset / "0", swap_dimension_names)
+        (issue,) = validate(valid_fileset).errors
+        assert issue.path == "ome.multiscales.0.datasets.0.path"
+        assert "dimension_names ['c', 'x', 'y'] do not match the axis names" in (
+            issue.message
+        )
+
+    def test_null_dimension_name(self, valid_fileset):
+        edit_array_meta(
+            valid_fileset / "0", lambda m: m.update(dimension_names=["c", None, "x"])
+        )
+        assert found(validate(valid_fileset), "image", "do not match the axis names")
+
+    def test_label_array(self, valid_fileset):
+        edit_array_meta(valid_fileset / "labels" / "nuclei" / "0", drop_dimension_names)
+        assert found(validate(valid_fileset), "labels/nuclei", "no dimension_names")
+
+    def test_plate_field(self, plate):
+        edit_array_meta(plate / "B" / "2" / "0" / "1", swap_dimension_names)
+        assert found(validate(plate), "B/2/0", "do not match the axis names")
+
+    def test_reader_validate_raises(self, valid_fileset):
+        edit_array_meta(valid_fileset / "1", drop_dimension_names)
+        with pytest.raises(ValidationError, match="no dimension_names"):
+            Reader(valid_fileset).validate()
+
+    def test_cli_reports_it(self, valid_fileset, capsys):
+        from ome_zarr_io.cli import main
+
+        edit_array_meta(valid_fileset / "1", drop_dimension_names)
+        assert main(["validate", str(valid_fileset)]) == 1
+        assert "no dimension_names" in capsys.readouterr().out
+
+
+class TestLevelShapesMatchScales:
+    def test_scale_contradicting_the_shape(self, valid_fileset):
+        # Level 1 is 10x10 at scale 1.0 (level 0: 20x20 at 0.5). Claim 4x instead.
+        edit_scale(valid_fileset, 1, [1.0, 2.0, 2.0])
+        report = validate(valid_fileset)
+        assert [i.path for i in report.errors] == [
+            "ome.multiscales.0.datasets.1.coordinateTransformations"
+        ] * 2
+        assert "along axis 'y' the array has 10 entries at scale 2.0, covering 20" in (
+            report.errors[0].message
+        )
+        assert "level 0 has 20 at scale 0.5, covering 10" in report.errors[0].message
+
+    def test_level_as_large_as_level_0(self, valid_fileset, tmp_path):
+        """The example from the issue: a 2x scale on an array as large as level 0."""
+        edit_ome(
+            valid_fileset, lambda o: o["multiscales"][0]["datasets"][1].update(path="0")
+        )
+        assert found(validate(valid_fileset), "image", "the scale does not match")
+
+    @pytest.mark.parametrize("size", [21, 23, 33])
+    def test_rounding_down_is_accepted(self, tmp_path, size):
+        path = tmp_path / "odd.ome.zarr"
+        Writer(
+            path,
+            np.zeros((size, size), dtype=np.uint8),
+            ["y", "x"],
+            UNITS,
+            downscale_levels=2,
+        ).write()
+        assert validate(path).is_valid
+
+    def test_differences_within_one_pixel_are_accepted(self, valid_fileset):
+        # Level 1 now covers 9.5 instead of 10: less than one of its pixels, as when
+        # a level's size was rounded up or down.
+        edit_scale(valid_fileset, 1, [1.0, 0.95, 0.95])
+        assert validate(valid_fileset).is_valid
+
+    def test_label_levels_are_checked(self, labelled):
+        edit_scale(labelled / "labels" / "mask", 2, [8.0, 8.0])  # 8x8 is 4x
+        assert found(validate(labelled), "labels/mask", "the scale does not match")
+
+
+# --- plates are read concurrently (issue #46) -----------------------------
+class TestConcurrency:
+    def broken(self, plate):
+        edit_ome(plate, lambda o: o["plate"]["wells"][0].update(rowIndex=1))
+        edit_ome(
+            plate / "B" / "2", lambda o: o["well"]["images"][0].update(acquisition=9)
+        )
+        edit_ome(plate / "A" / "1" / "0", lambda o: o["multiscales"][0].pop("axes"))
+        edit_array_meta(plate / "A" / "1" / "1" / "0", drop_dimension_names)
+        shutil.rmtree(plate / "B" / "1", ignore_errors=True)
+        return plate
+
+    @pytest.mark.parametrize("workers", [2, 16])
+    def test_same_report_as_sequential(self, plate, workers):
+        self.broken(plate)
+        sequential = validate(plate, max_workers=1)
+        assert len(sequential.errors) >= 4
+        for _ in range(3):
+            assert validate(plate, max_workers=workers).errors == sequential.errors
+
+    def test_well_same_report_as_sequential(self, plate):
+        self.broken(plate)
+        well = plate / "A" / "1"
+        assert validate(well, max_workers=1).errors == validate(well).errors
+        assert validate(well).errors
+
+    @pytest.mark.parametrize("workers", [0, -1])
+    def test_max_workers_must_be_positive(self, valid_fileset, workers):
+        with pytest.raises(ValueError, match="max_workers must be at least 1"):
+            validate(valid_fileset, max_workers=workers)
+
+    def test_cli_option(self, plate, capsys):
+        from ome_zarr_io.cli import main
+
+        assert main(["validate", str(plate), "--max-workers", "1"]) == 0
+        assert main(["validate", str(plate), "--max-workers", "0"]) == 2
+        assert "must be a positive integer" in capsys.readouterr().err

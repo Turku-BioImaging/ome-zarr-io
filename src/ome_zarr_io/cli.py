@@ -5,7 +5,7 @@ import json
 import sys
 
 from . import __version__
-from .report import validate
+from .report import DEFAULT_MAX_WORKERS, validate
 
 EXIT_VALID = 0
 EXIT_INVALID = 1
@@ -30,12 +30,30 @@ def _build_parser() -> argparse.ArgumentParser:
     check.add_argument(
         "--strict", action="store_true", help="use the stricter strict_* schemas"
     )
+    check.add_argument(
+        "--max-workers",
+        type=_positive_int,
+        default=DEFAULT_MAX_WORKERS,
+        metavar="N",
+        help="read up to N wells and fields of a plate at once "
+        f"(default {DEFAULT_MAX_WORKERS}; 1 reads them one at a time)",
+    )
     output = check.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="print the report as JSON")
     output.add_argument(
         "--quiet", action="store_true", help="print nothing; only set the exit status"
     )
     return parser
+
+
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got '{value}'")
+    return number
 
 
 def _error(message: str) -> int:
@@ -56,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ERROR
 
     try:
-        report = validate(args.target, strict=args.strict)
+        report = validate(args.target, strict=args.strict, max_workers=args.max_workers)
     except FileNotFoundError as e:
         return _error(str(e))
     except ImportError as e:

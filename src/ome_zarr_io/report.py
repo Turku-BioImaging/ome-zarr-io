@@ -1,10 +1,12 @@
 """Structured validation reports for OME-Zarr 0.5 filesets."""
 
+import math
 import re
+from collections.abc import Callable, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, TypeGuard
-from collections.abc import Sequence
+from typing import Any, TypeGuard, TypeVar
 
 import zarr
 from jsonschema.exceptions import ValidationError
@@ -261,8 +263,12 @@ def _describe_levels(
     """Summarize pyramid levels, checking that listed arrays exist on disk."""
     levels: list[LevelInfo] = []
     issues: list[ValidationIssue] = []
-    n_axes = (
-        len(multiscale["axes"]) if isinstance(multiscale.get("axes"), list) else None
+    raw_axes = multiscale.get("axes")
+    n_axes = len(raw_axes) if isinstance(raw_axes, list) else None
+    axis_names = (
+        [a.get("name") if isinstance(a, dict) else None for a in raw_axes]
+        if isinstance(raw_axes, list)
+        else None
     )
 
     datasets = multiscale.get("datasets")
@@ -324,6 +330,9 @@ def _describe_levels(
                             location,
                         )
                     )
+                issues.extend(
+                    _dimension_name_issues(array, axis_names, item_path, location)
+                )
             else:
                 issues.append(
                     ValidationIssue(
@@ -334,7 +343,94 @@ def _describe_levels(
                 )
         levels.append(level)
 
+    issues.extend(_level_shape_issues(levels, axis_names, location))
     return levels, issues
+
+
+def _dimension_name_issues(
+    array: zarr.Array, axis_names: list[Any] | None, item_path: str, location: str
+) -> list[ValidationIssue]:
+    """NGFF 0.5: each level's `dimension_names` MUST exist and match the axis names."""
+    if array.metadata.zarr_format != 3 or axis_names is None:
+        return []  # Zarr format 2 is reported on its own
+    names = getattr(array.metadata, "dimension_names", None)
+    if names is None:
+        return [
+            ValidationIssue(
+                item_path,
+                "array has no dimension_names; they must be given and match the "
+                f"axis names {axis_names}",
+                location,
+            )
+        ]
+    if len(names) == array.ndim == len(axis_names) and list(names) != axis_names:
+        return [
+            ValidationIssue(
+                item_path,
+                f"array dimension_names {list(names)} do not match the axis names "
+                f"{axis_names}",
+                location,
+            )
+        ]
+    return []
+
+
+def _is_number(value: Any) -> TypeGuard[int | float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _level_shape_issues(
+    levels: list[LevelInfo], axis_names: list[Any] | None, location: str
+) -> list[ValidationIssue]:
+    """Flag levels whose array shape clearly contradicts their scale.
+
+    The spec does not tie shapes to scales, so only clear contradictions are reported:
+    along each axis, a level must cover the same extent as level 0 (shape x scale) to
+    within one pixel of the coarser of the two levels, which allows for both rounding
+    down and rounding up when downsampling.
+    """
+    issues: list[ValidationIssue] = []
+
+    def usable(level: LevelInfo) -> bool:
+        return (
+            level.shape is not None
+            and level.scale is not None
+            and len(level.scale) == len(level.shape)
+            and all(_is_number(v) and v > 0 for v in level.scale)
+        )
+
+    if not levels or not usable(levels[0]):
+        return issues
+    base = levels[0]
+    assert base.shape is not None and base.scale is not None
+    for i, level in enumerate(levels[1:], start=1):
+        if not usable(level) or len(level.shape or ()) != len(base.shape):
+            continue
+        assert level.shape is not None and level.scale is not None
+        for k, (n0, s0, n, s) in enumerate(
+            zip(base.shape, base.scale, level.shape, level.scale)
+        ):
+            extent0, extent = n0 * s0, n * s
+            tolerance = max(s0, s)
+            if abs(extent - extent0) <= tolerance or math.isclose(
+                abs(extent - extent0), tolerance, rel_tol=1e-6
+            ):
+                continue
+            name = (
+                axis_names[k]
+                if axis_names is not None and k < len(axis_names)
+                else str(k)
+            )
+            issues.append(
+                ValidationIssue(
+                    f"ome.multiscales.0.datasets.{i}.coordinateTransformations",
+                    f"along axis '{name}' the array has {n} entries at scale {s}, "
+                    f"covering {extent:g}, but level 0 has {n0} at scale {s0}, "
+                    f"covering {extent0:g}; the scale does not match the shape",
+                    location,
+                )
+            )
+    return issues
 
 
 def _describe_channels(ome: Any) -> list[ChannelInfo]:
@@ -592,6 +688,41 @@ def _inspect_image(
     return axes, levels, channels, labels, issues
 
 
+#: A piece of a report, in order: issues already found, or a job that finds them.
+_Segment = list[ValidationIssue] | Callable[[], list[ValidationIssue]]
+_T = TypeVar("_T")
+
+
+def _start(job: Callable[[], _T], executor: ThreadPoolExecutor | None) -> Future[_T]:
+    """Run `job` on `executor`, or right away when there is none."""
+    if executor is not None:
+        return executor.submit(job)
+    done: Future[_T] = Future()
+    done.set_result(job())
+    return done
+
+
+def _done(value: _T) -> Future[_T]:
+    future: Future[_T] = Future()
+    future.set_result(value)
+    return future
+
+
+def _submit(
+    segments: Sequence[_Segment], executor: ThreadPoolExecutor | None
+) -> list[Future[list[ValidationIssue]]]:
+    """Start every job in `segments`; issues already found pass through."""
+    return [
+        _done(segment) if isinstance(segment, list) else _start(segment, executor)
+        for segment in segments
+    ]
+
+
+def _collect(started: Sequence[Future[list[ValidationIssue]]]) -> list[ValidationIssue]:
+    """Concatenate the issues of started segments, in their original order."""
+    return [issue for future in started for issue in future.result()]
+
+
 def _check_well(
     well_group: zarr.Group,
     ome: Any,
@@ -600,18 +731,36 @@ def _check_well(
     version: str | None,
     prefix: str = "",
     acquisition_ids: list[Any] | None = None,
+    executor: ThreadPoolExecutor | None = None,
 ) -> list[ValidationIssue]:
     """Check a well's fields of view: each listed image must exist and be a valid image.
 
     `acquisition_ids` are the ids declared by the enclosing plate; pass None when the
-    well is validated on its own, in which case acquisitions cannot be checked.
+    well is validated on its own, in which case acquisitions cannot be checked. Fields
+    are checked concurrently on `executor` when one is given.
     """
+    segments = _well_segments(
+        well_group, ome, validator, strict, version, prefix, acquisition_ids
+    )
+    return _collect(_submit(segments, executor))
+
+
+def _well_segments(
+    well_group: zarr.Group,
+    ome: Any,
+    validator: OMEZarrValidator,
+    strict: bool,
+    version: str | None,
+    prefix: str,
+    acquisition_ids: list[Any] | None,
+) -> list[_Segment]:
+    """The checks of `_check_well`, with one job per field of view."""
     location = prefix or "well"
-    issues: list[ValidationIssue] = []
+    segments: list[_Segment] = []
     well = ome.get("well") if isinstance(ome, dict) else None
     images = well.get("images") if isinstance(well, dict) else None
     if not isinstance(images, list):
-        return issues  # reported by schema validation
+        return segments  # reported by schema validation
 
     seen: set = set()
     for i, image in enumerate(images):
@@ -620,10 +769,12 @@ def _check_well(
         path = image["path"]
         item = f"ome.well.images.{i}"
         if path in seen:
-            issues.append(
-                ValidationIssue(
-                    f"{item}.path", f"duplicate image path '{path}'", location
-                )
+            segments.append(
+                [
+                    ValidationIssue(
+                        f"{item}.path", f"duplicate image path '{path}'", location
+                    )
+                ]
             )
             continue
         seen.add(path)
@@ -632,50 +783,60 @@ def _check_well(
             acquisition = image.get("acquisition")
             if acquisition is None:
                 if len(acquisition_ids) > 1:
-                    issues.append(
-                        ValidationIssue(
-                            item,
-                            "'acquisition' is required because the plate defines "
-                            "several acquisitions",
-                            location,
-                        )
+                    segments.append(
+                        [
+                            ValidationIssue(
+                                item,
+                                "'acquisition' is required because the plate "
+                                "defines several acquisitions",
+                                location,
+                            )
+                        ]
                     )
             elif acquisition not in acquisition_ids:
-                issues.append(
-                    ValidationIssue(
-                        f"{item}.acquisition",
-                        f"acquisition {acquisition!r} is not defined in the plate metadata",
-                        location,
-                    )
+                segments.append(
+                    [
+                        ValidationIssue(
+                            f"{item}.acquisition",
+                            f"acquisition {acquisition!r} is not defined in the "
+                            "plate metadata",
+                            location,
+                        )
+                    ]
                 )
 
         if not _PATH_SEGMENT.fullmatch(path):
             continue  # reported by schema validation; do not follow odd paths
-        field_group = _child_group(well_group, path)
-        field_location = _join(prefix, path)
-        if field_group is None:
-            issues.append(
-                ValidationIssue(
-                    f"{item}.path",
-                    f"image '{path}' is listed but no such group exists",
-                    location,
-                )
-            )
-            continue
 
-        field_attrs = dict(field_group.attrs)
-        field_ome = field_attrs.get("ome")
-        issues.extend(
-            ValidationIssue(_dotted(p), message, field_location)
-            for p, message in validator.iter_issues(
-                field_attrs, "strict_image" if strict else "image"
+        def check_field(path: str = path, item: str = item) -> list[ValidationIssue]:
+            field_group = _child_group(well_group, path)
+            if field_group is None:
+                return [
+                    ValidationIssue(
+                        f"{item}.path",
+                        f"image '{path}' is listed but no such group exists",
+                        location,
+                    )
+                ]
+            field_location = _join(prefix, path)
+            field_attrs = dict(field_group.attrs)
+            field_ome = field_attrs.get("ome")
+            issues = [
+                ValidationIssue(_dotted(p), message, field_location)
+                for p, message in validator.iter_issues(
+                    field_attrs, "strict_image" if strict else "image"
+                )
+            ]
+            issues.extend(_version_issues(field_ome, version, field_location))
+            issues.extend(
+                _inspect_image(
+                    field_group, field_ome, validator, strict, field_location
+                )[4]
             )
-        )
-        issues.extend(_version_issues(field_ome, version, field_location))
-        issues.extend(
-            _inspect_image(field_group, field_ome, validator, strict, field_location)[4]
-        )
-    return issues
+            return issues
+
+        segments.append(check_field)
+    return segments
 
 
 def _names(items: Any) -> list[Any] | None:
@@ -691,15 +852,22 @@ def _check_plate(
     validator: OMEZarrValidator,
     strict: bool,
     version: str | None,
+    executor: ThreadPoolExecutor | None = None,
 ) -> list[ValidationIssue]:
-    """Plate rules the schema cannot express, then every listed well and its fields."""
-    issues: list[ValidationIssue] = []
+    """Plate rules the schema cannot express, then every listed well and its fields.
+
+    Wells, and the fields within them, are checked concurrently on `executor` when one
+    is given. The issues come out in the same order as in a sequential run.
+    """
+    # In order: issues already found, or a job that opens a well and returns the
+    # well's own segments (its issues, then one job per field of view).
+    segments: list[list[ValidationIssue] | Callable[[], list[_Segment]]] = []
     plate = ome.get("plate") if isinstance(ome, dict) else None
     if not isinstance(plate, dict):
-        return issues  # reported by schema validation
+        return []  # reported by schema validation
 
     def add(path: str, message: str) -> None:
-        issues.append(ValidationIssue(f"ome.plate.{path}", message, "plate"))
+        segments.append([ValidationIssue(f"ome.plate.{path}", message, "plate")])
 
     rows, columns = _names(plate.get("rows")), _names(plate.get("columns"))
     for key, names in (("rows", rows), ("columns", columns)):
@@ -752,28 +920,59 @@ def _check_plate(
                     f"'{path}' names {kind} '{name}'",
                 )
 
-        well_group = _child_group(root, path)
-        if well_group is None:
-            add(f"wells.{i}.path", f"well '{path}' is listed but no such group exists")
-            continue
-        well_attrs = dict(well_group.attrs)
-        well_ome = well_attrs.get("ome")
-        issues.extend(
-            ValidationIssue(_dotted(p), message, path)
-            for p, message in validator.iter_issues(
-                well_attrs, "strict_well" if strict else "well"
-            )
-        )
-        issues.extend(_version_issues(well_ome, version, path))
-        issues.extend(
-            _check_well(
-                well_group, well_ome, validator, strict, version, path, acquisition_ids
-            )
-        )
-    return issues
+        def check_well(path: str = path, i: int = i) -> list[_Segment]:
+            well_group = _child_group(root, path)
+            if well_group is None:
+                return [
+                    [
+                        ValidationIssue(
+                            f"ome.plate.wells.{i}.path",
+                            f"well '{path}' is listed but no such group exists",
+                            "plate",
+                        )
+                    ]
+                ]
+            well_attrs = dict(well_group.attrs)
+            well_ome = well_attrs.get("ome")
+            issues = [
+                ValidationIssue(_dotted(p), message, path)
+                for p, message in validator.iter_issues(
+                    well_attrs, "strict_well" if strict else "well"
+                )
+            ]
+            issues.extend(_version_issues(well_ome, version, path))
+            return [
+                issues,
+                *_well_segments(
+                    well_group,
+                    well_ome,
+                    validator,
+                    strict,
+                    version,
+                    path,
+                    acquisition_ids,
+                ),
+            ]
+
+        segments.append(check_well)
+
+    # Open every well concurrently, then start each well's field jobs as soon as the
+    # well is read; only then wait for the results, in order.
+    opened = [
+        _done([segment]) if isinstance(segment, list) else _start(segment, executor)
+        for segment in segments
+    ]
+    started = [future for well in opened for future in _submit(well.result(), executor)]
+    return _collect(started)
 
 
-def validate(path: str | Path, strict: bool = False) -> FilesetReport:
+#: Default number of threads that read the wells and fields of a plate or well.
+DEFAULT_MAX_WORKERS = 16
+
+
+def validate(
+    path: str | Path, strict: bool = False, max_workers: int | None = None
+) -> FilesetReport:
     """Validate an OME-Zarr 0.5 fileset and summarize what it contains.
 
     Unlike `Reader`, this never fails on malformed metadata: every problem found is
@@ -788,6 +987,10 @@ def validate(path: str | Path, strict: bool = False) -> FilesetReport:
             bioformats2raw layouts are recognized; only a root image is described in
             detail (axes, levels, channels, labels).
         strict: If True, validate against the `strict_*` schemas.
+        max_workers: How many wells and fields of a plate or well are read at once
+            (default `DEFAULT_MAX_WORKERS`, 16). Reading in parallel matters most for
+            remote plates, which need one request per node. 1 reads them one at a
+            time. The report is the same either way.
 
     Returns:
         A `FilesetReport`. `bool(report)` is True when the fileset is valid.
@@ -795,7 +998,11 @@ def validate(path: str | Path, strict: bool = False) -> FilesetReport:
     Raises:
         FileNotFoundError: If `path` does not exist (for URLs: if no Zarr group is
             found there).
+        ValueError: If `max_workers` is less than 1.
     """
+    workers = DEFAULT_MAX_WORKERS if max_workers is None else max_workers
+    if workers < 1:
+        raise ValueError(f"max_workers must be at least 1, got {max_workers}")
     location_str = str(path)
     if "://" not in location_str and not Path(location_str).exists():
         raise FileNotFoundError(f"No OME-Zarr group found at '{location_str}'")
@@ -854,14 +1061,26 @@ def validate(path: str | Path, strict: bool = False) -> FilesetReport:
     )
     if report.kind != "image":
         report.details = _describe_node(report.kind, ome)
-        if report.kind == "plate":
-            report.errors.extend(
-                _check_plate(root, ome, validator, strict, report.spec_version)
-            )
-        elif report.kind == "well":
-            report.errors.extend(
-                _check_well(root, ome, validator, strict, report.spec_version)
-            )
+        if report.kind in ("plate", "well"):
+            executor = ThreadPoolExecutor(workers) if workers > 1 else None
+            try:
+                if report.kind == "plate":
+                    issues = _check_plate(
+                        root, ome, validator, strict, report.spec_version, executor
+                    )
+                else:
+                    issues = _check_well(
+                        root,
+                        ome,
+                        validator,
+                        strict,
+                        report.spec_version,
+                        executor=executor,
+                    )
+            finally:
+                if executor is not None:
+                    executor.shutdown(cancel_futures=True)
+            report.errors.extend(issues)
         return report  # axes, levels, channels and labels describe a root image only
 
     report.axes, report.levels, report.channels, report.labels, issues = _inspect_image(

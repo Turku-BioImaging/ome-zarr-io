@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (unreleased)
+## 0.15.0 (2026-12-18)
 
 This release removes APIs that were deprecated or never documented. Each has a replacement that has been available
 since 0.14.0 or earlier.

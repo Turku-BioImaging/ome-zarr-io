@@ -6,19 +6,19 @@ use. These helpers narrow once, without changing runtime behaviour: they are
 plain lookups plus ``cast``.
 """
 
-from typing import Any, Dict, Union, cast
+from typing import Any, cast
 
 import zarr
 
 
-def attrs_of(node: Union[zarr.Group, zarr.Array]) -> Dict[str, Any]:
+def attrs_of(node: zarr.Group | zarr.Array) -> dict[str, Any]:
     """A shallow copy of ``node.attrs`` as a plain dict."""
     return dict(node.attrs)
 
 
-def ome_of(node: Union[zarr.Group, zarr.Array]) -> Dict[str, Any]:
+def ome_of(node: zarr.Group | zarr.Array) -> dict[str, Any]:
     """A shallow copy of ``node.attrs["ome"]``, or ``{}`` if it is absent."""
-    return dict(cast(Dict[str, Any], node.attrs.get("ome", {})))
+    return dict(cast(dict[str, Any], node.attrs.get("ome", {})))
 
 
 def group_at(parent: zarr.Group, path: str) -> zarr.Group:

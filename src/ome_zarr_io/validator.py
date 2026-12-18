@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 from referencing import Registry, Resource
@@ -19,7 +19,7 @@ class OMEZarrValidator:
             schema_version: The OME-Zarr schema version to use (default: "0.5")
         """
         self.schema_version = schema_version
-        self._schemas: Dict[str, Dict[str, Any]] = {}
+        self._schemas: dict[str, dict[str, Any]] = {}
         self._registry = Registry()
         self._load_schemas()
 
@@ -29,7 +29,7 @@ class OMEZarrValidator:
 
         # Load all schema files
         for schema_file in schema_path.glob("*.schema"):
-            with open(schema_file, "r") as f:
+            with open(schema_file) as f:
                 schema = json.load(f)
                 schema_id = schema.get("$id")
                 if schema_id:
@@ -52,7 +52,7 @@ class OMEZarrValidator:
         )
 
     def validate_metadata(
-        self, metadata: Dict[str, Any], schema_type: str = "ome_zarr"
+        self, metadata: dict[str, Any], schema_type: str = "ome_zarr"
     ) -> bool:
         """Validate metadata against a specific schema.
 
@@ -86,7 +86,7 @@ class OMEZarrValidator:
                 f"Validation failed for schema '{schema_type}': {e.message}"
             ) from e
 
-    def validate_image_metadata(self, metadata: Dict[str, Any]) -> bool:
+    def validate_image_metadata(self, metadata: dict[str, Any]) -> bool:
         """Validate image metadata specifically.
 
         Args:
@@ -97,7 +97,7 @@ class OMEZarrValidator:
         """
         return self.validate_metadata(metadata, "image")
 
-    def validate_plate_metadata(self, metadata: Dict[str, Any]) -> bool:
+    def validate_plate_metadata(self, metadata: dict[str, Any]) -> bool:
         """Validate plate metadata specifically.
 
         Args:
@@ -108,7 +108,7 @@ class OMEZarrValidator:
         """
         return self.validate_metadata(metadata, "plate")
 
-    def validate_well_metadata(self, metadata: Dict[str, Any]) -> bool:
+    def validate_well_metadata(self, metadata: dict[str, Any]) -> bool:
         """Validate well metadata specifically.
 
         Args:
@@ -119,7 +119,7 @@ class OMEZarrValidator:
         """
         return self.validate_metadata(metadata, "well")
 
-    def validate_label_metadata(self, metadata: Dict[str, Any]) -> bool:
+    def validate_label_metadata(self, metadata: dict[str, Any]) -> bool:
         """Validate label metadata specifically.
 
         Args:
@@ -131,8 +131,8 @@ class OMEZarrValidator:
         return self.validate_metadata(metadata, "label")
 
     def iter_issues(
-        self, metadata: Dict[str, Any], schema_type: str = "ome_zarr"
-    ) -> List[Tuple[Tuple[Any, ...], str]]:
+        self, metadata: dict[str, Any], schema_type: str = "ome_zarr"
+    ) -> list[tuple[tuple[Any, ...], str]]:
         """Get all validation errors as structured (path, message) pairs.
 
         Args:
@@ -160,7 +160,7 @@ class OMEZarrValidator:
         ]
 
     def get_validation_errors(
-        self, metadata: Dict[str, Any], schema_type: str = "ome_zarr"
+        self, metadata: dict[str, Any], schema_type: str = "ome_zarr"
     ) -> list:
         """Get all validation errors without raising an exception.
 

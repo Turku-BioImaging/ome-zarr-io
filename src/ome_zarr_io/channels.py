@@ -5,7 +5,8 @@ import random
 import re
 import warnings
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -38,7 +39,7 @@ def _hue_distance(a: float, b: float) -> float:
     return min(d, 1.0 - d)
 
 
-def random_colors(n: int, seed: int = 0, avoid: Sequence[str] = ()) -> List[str]:
+def random_colors(n: int, seed: int = 0, avoid: Sequence[str] = ()) -> list[str]:
     """Generate ``n`` visually distinct ``RRGGBB`` colors.
 
     Hues are spaced by the golden ratio, so color *i* depends only on ``i`` and
@@ -66,7 +67,7 @@ def random_colors(n: int, seed: int = 0, avoid: Sequence[str] = ()) -> List[str]
     return colors
 
 
-def auto_contrast(values: np.ndarray) -> Optional[Tuple[float, float]]:
+def auto_contrast(values: np.ndarray) -> tuple[float, float] | None:
     """ImageJ/Fiji "Auto" display range for one channel, or ``None`` if no finite data."""
     values = np.asarray(values).ravel()
     if values.dtype.kind == "f":
@@ -91,11 +92,11 @@ def auto_contrast(values: np.ndarray) -> Optional[Tuple[float, float]]:
 class ChannelSpec:
     """One user-supplied channel, before data statistics are known."""
 
-    label: Optional[str] = None
-    color: Optional[str] = None
+    label: str | None = None
+    color: str | None = None
     window: Any = "auto"
-    family: Optional[str] = None
-    active: Optional[bool] = None
+    family: str | None = None
+    active: bool | None = None
     auto_color: bool = False
 
 
@@ -104,7 +105,7 @@ def _empty_window() -> Window:
     return Window(start=0.0, min=0.0, end=1.0, max=1.0)
 
 
-def _spec_from_dict(d: Dict[str, Any], label: Optional[str]) -> ChannelSpec:
+def _spec_from_dict(d: dict[str, Any], label: str | None) -> ChannelSpec:
     unknown = set(d) - _CHANNEL_KEYS
     if unknown:
         raise ValueError(
@@ -124,7 +125,7 @@ def _spec_from_dict(d: Dict[str, Any], label: Optional[str]) -> ChannelSpec:
     )
 
 
-def _specs_from_mapping(mapping: Dict[str, Any]) -> List[ChannelSpec]:
+def _specs_from_mapping(mapping: dict[str, Any]) -> list[ChannelSpec]:
     specs = []
     for label, options in mapping.items():
         if options is not None and not isinstance(options, dict):
@@ -133,7 +134,7 @@ def _specs_from_mapping(mapping: Dict[str, Any]) -> List[ChannelSpec]:
     return specs
 
 
-def _specs_from_sequence(items: Sequence[Any]) -> List[ChannelSpec]:
+def _specs_from_sequence(items: Sequence[Any]) -> list[ChannelSpec]:
     specs = []
     for item in items:
         if isinstance(item, str):
@@ -145,7 +146,7 @@ def _specs_from_sequence(items: Sequence[Any]) -> List[ChannelSpec]:
     return specs
 
 
-def _check_unique_labels(specs: List[ChannelSpec]) -> None:
+def _check_unique_labels(specs: list[ChannelSpec]) -> None:
     labels = [s.label for s in specs if s.label is not None]
     duplicates = sorted({label for label in labels if labels.count(label) > 1})
     if duplicates:
@@ -167,9 +168,9 @@ def _check_explicit_window(spec: ChannelSpec, index: int) -> None:
 
 
 def parse_channels(
-    spec: Union[Dict[str, Any], Sequence[Any], Omero],
-    colors: Optional[str] = None,
-) -> Union[List[ChannelSpec], Omero]:
+    spec: dict[str, Any] | Sequence[Any] | Omero,
+    colors: str | None = None,
+) -> list[ChannelSpec] | Omero:
     """Normalize the accepted ``channels=`` forms; an ``Omero`` object passes through."""
     if colors not in (None, "random"):
         raise ValueError(f"colors must be None or 'random', got {colors!r}")
@@ -211,13 +212,13 @@ def _check_window(w: Window, where: str) -> Window:
     return w
 
 
-def _num(x: Any, integer: bool) -> Union[int, float]:
+def _num(x: Any, integer: bool) -> int | float:
     return int(x) if integer else float(x)
 
 
 def _resolve_window(
-    spec: ChannelSpec, values: Optional[np.ndarray], where: str
-) -> Optional[Window]:
+    spec: ChannelSpec, values: np.ndarray | None, where: str
+) -> Window | None:
     w = spec.window
     if w is None:
         # NGFF 0.5: every omero channel MUST have a window, so "no window" is
@@ -256,8 +257,8 @@ def _resolve_window(
 
 
 def resolve_channels(
-    specs: List[ChannelSpec],
-    level0: Optional[np.ndarray],
+    specs: list[ChannelSpec],
+    level0: np.ndarray | None,
     c_axis: int,
     color_seed: int = 0,
 ) -> Omero:
@@ -291,7 +292,7 @@ def resolve_channels(
     return Omero(channels=channels)
 
 
-def any_needs_stats(specs: List[ChannelSpec]) -> bool:
+def any_needs_stats(specs: list[ChannelSpec]) -> bool:
     return any(_needs_stats(s) for s in specs)
 
 
@@ -302,8 +303,8 @@ def omero_needs_stats(omero: Omero) -> bool:
 
 def complete_omero(
     omero: Omero,
-    level0: Optional[np.ndarray],
-    c_axis: Optional[int],
+    level0: np.ndarray | None,
+    c_axis: int | None,
     color_seed: int = 0,
 ) -> Omero:
     """Return a copy of ``omero`` in which every channel has a color and a window.

@@ -1,6 +1,7 @@
 """Resampling of arrays between the grids of OME-Zarr pyramid levels."""
 
-from typing import Literal, Optional, Sequence
+from typing import Literal
+from collections.abc import Sequence
 
 import dask.array as da
 import numpy as np
@@ -9,7 +10,7 @@ from scipy import ndimage
 Method = Literal["nearest", "mean", "linear"]
 
 
-def _fit(array: da.Array, target: Sequence[Optional[int]]) -> da.Array:
+def _fit(array: da.Array, target: Sequence[int | None]) -> da.Array:
     """Crop or edge-pad `array` to `target` sizes (``None`` leaves an axis alone).
 
     Level sizes are rounded when a pyramid is written, so integer-factor
@@ -83,7 +84,7 @@ def _upscale(array: da.Array, factors: Sequence[int], method: str) -> da.Array:
 def resample_array(
     array: da.Array,
     factors: Sequence[float],
-    target_shape: Sequence[Optional[int]],
+    target_shape: Sequence[int | None],
     method: Method,
 ) -> da.Array:
     """Resample `array` by per-axis integer `factors` (>1 downscales, <1 upscales).

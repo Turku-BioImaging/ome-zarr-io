@@ -7,7 +7,7 @@ OME-Zarr metadata that conforms to the official image.schema specification.
 
 import warnings
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional, Union
+from typing import Any
 from enum import Enum
 
 
@@ -40,18 +40,18 @@ class Window:
 class Channel:
     """OMERO channel configuration."""
 
-    window: Optional[Window] = None
-    label: Optional[str] = None
-    family: Optional[str] = None
-    color: Optional[str] = None
-    active: Optional[bool] = None
+    window: Window | None = None
+    label: str | None = None
+    family: str | None = None
+    color: str | None = None
+    active: bool | None = None
 
 
 @dataclass
 class Omero:
     """OMERO metadata for image display configuration."""
 
-    channels: List[Channel]
+    channels: list[Channel]
 
 
 # Valid units for space axes according to OME-Zarr specification
@@ -122,8 +122,8 @@ class Axis:
     """Axis definition with name and type."""
 
     name: str
-    type: Optional[str] = None
-    unit: Optional[str] = None
+    type: str | None = None
+    unit: str | None = None
 
     def __post_init__(self) -> None:
         """Validate axis type and unit."""
@@ -165,7 +165,7 @@ class CoordinateTransformation:
 
     type: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         raise NotImplementedError
 
@@ -199,7 +199,7 @@ class TranslationTransformation(CoordinateTransformation):
         if len(self.translation) < 2:
             raise ValueError("Translation array must have at least 2 elements")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {"type": self.type, "translation": self.translation}
 
@@ -209,9 +209,7 @@ class Dataset:
     """Dataset definition with path and coordinate transformations."""
 
     path: str
-    coordinateTransformations: List[
-        Union[ScaleTransformation, TranslationTransformation]
-    ]
+    coordinateTransformations: list[ScaleTransformation | TranslationTransformation]
 
     def __post_init__(self) -> None:
         """Validate dataset."""
@@ -229,7 +227,7 @@ class Dataset:
         if scale_count > 1:
             raise ValueError("At most one scale transformation is allowed")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "path": self.path,
@@ -239,7 +237,7 @@ class Dataset:
         }
 
 
-def validate_tczyx_axis_ordering(axes: List[Axis]) -> None:
+def validate_tczyx_axis_ordering(axes: list[Axis]) -> None:
     """Validate that axes follow the TCZYX dimension ordering.
 
     Input images always follow TCZYX dimension order where T, C, Z are optional.
@@ -307,12 +305,12 @@ def validate_tczyx_axis_ordering(axes: List[Axis]) -> None:
 class Multiscale:
     """Multiscale definition containing datasets and axes."""
 
-    datasets: List[Dataset]
-    axes: List[Axis]
-    name: Optional[str] = None
-    coordinateTransformations: Optional[
-        List[Union[ScaleTransformation, TranslationTransformation]]
-    ] = None
+    datasets: list[Dataset]
+    axes: list[Axis]
+    name: str | None = None
+    coordinateTransformations: (
+        list[ScaleTransformation | TranslationTransformation] | None
+    ) = None
 
     def __post_init__(self) -> None:
         """Validate multiscale."""
@@ -328,9 +326,9 @@ class Multiscale:
         # Validate TCZYX ordering (includes uniqueness check)
         validate_tczyx_axis_ordering(self.axes)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "datasets": [d.to_dict() for d in self.datasets],
             "axes": [
                 {
@@ -357,26 +355,26 @@ class Multiscale:
 class OMEMetadata:
     """OME metadata containing multiscales and version."""
 
-    multiscales: List[Multiscale]
+    multiscales: list[Multiscale]
     version: str
-    omero: Optional[Omero] = None
+    omero: Omero | None = None
 
     def __post_init__(self) -> None:
         """Validate OME metadata."""
         if not self.multiscales:
             raise ValueError("At least one multiscale is required")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "multiscales": [m.to_dict() for m in self.multiscales],
             "version": self.version,
         }
 
         if self.omero is not None:
-            omero_dict: Dict[str, List[Dict[str, Any]]] = {"channels": []}
+            omero_dict: dict[str, list[dict[str, Any]]] = {"channels": []}
             for channel in self.omero.channels:
-                channel_dict: Dict[str, Any] = {}
+                channel_dict: dict[str, Any] = {}
                 if channel.window is not None:
                     channel_dict["window"] = {
                         "start": channel.window.start,
@@ -404,12 +402,12 @@ class OMEZarrImageMetadata:
 
     ome: OMEMetadata
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation for zarr.attrs."""
         return {"ome": self.ome.to_dict()}
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "OMEZarrImageMetadata":
+    def from_dict(cls, data: dict[str, Any]) -> "OMEZarrImageMetadata":
         """Create instance from dictionary data."""
         ome_data = data["ome"]
 
@@ -420,8 +418,8 @@ class OMEZarrImageMetadata:
             datasets = []
             for ds_data in ms_data["datasets"]:
                 # Parse coordinate transformations
-                coord_transforms: List[
-                    Union[ScaleTransformation, TranslationTransformation]
+                coord_transforms: list[
+                    ScaleTransformation | TranslationTransformation
                 ] = []
                 for ct_data in ds_data["coordinateTransformations"]:
                     if ct_data["type"] == "scale":
@@ -453,9 +451,9 @@ class OMEZarrImageMetadata:
                 )
 
             # Parse coordinate transformations if present
-            ms_transforms: Optional[
-                List[Union[ScaleTransformation, TranslationTransformation]]
-            ] = None
+            ms_transforms: (
+                list[ScaleTransformation | TranslationTransformation] | None
+            ) = None
             if "coordinateTransformations" in ms_data:
                 ms_transforms = []
                 for ct_data in ms_data["coordinateTransformations"]:
@@ -523,10 +521,10 @@ def create_axes(
     axes: str,
     x_size: float,
     y_size: float,
-    z_size: Optional[float] = None,
+    z_size: float | None = None,
     unit: str = "micrometer",
-    time_unit: Optional[str] = None,
-) -> List[Axis]:
+    time_unit: str | None = None,
+) -> list[Axis]:
     """Create axes for images following TCZYX dimension ordering.
 
     Args:
@@ -600,7 +598,7 @@ def create_axes(
 # Convenience functions for backward compatibility
 def create_yx_axes(
     pixel_size_x: float, pixel_size_y: float, unit: str = "micrometer"
-) -> List[Axis]:
+) -> list[Axis]:
     """Create 2D spatial axes (Y, X order) - minimum required dimensions."""
     return create_axes("yx", pixel_size_x, pixel_size_y, unit=unit)
 
@@ -610,14 +608,14 @@ def create_zyx_axes(
     pixel_size_y: float,
     pixel_size_z: float,
     unit: str = "micrometer",
-) -> List[Axis]:
+) -> list[Axis]:
     """Create 3D spatial axes (Z, Y, X order) from TCZYX dimension order."""
     return create_axes("zyx", pixel_size_x, pixel_size_y, pixel_size_z, unit=unit)
 
 
 def create_cyx_axes(
     pixel_size_x: float, pixel_size_y: float, unit: str = "micrometer"
-) -> List[Axis]:
+) -> list[Axis]:
     """Create axes for multichannel 2D images (C, Y, X) from TCZYX dimension order."""
     return create_axes("cyx", pixel_size_x, pixel_size_y, unit=unit)
 
@@ -627,14 +625,14 @@ def create_czyx_axes(
     pixel_size_y: float,
     pixel_size_z: float,
     unit: str = "micrometer",
-) -> List[Axis]:
+) -> list[Axis]:
     """Create axes for multichannel 3D images (C, Z, Y, X) from TCZYX dimension order."""
     return create_axes("czyx", pixel_size_x, pixel_size_y, pixel_size_z, unit=unit)
 
 
 def create_tyx_axes(
     pixel_size_x: float, pixel_size_y: float, unit: str = "micrometer"
-) -> List[Axis]:
+) -> list[Axis]:
     """Create axes for time-series 2D images (T, Y, X) from TCZYX dimension order."""
     return create_axes("tyx", pixel_size_x, pixel_size_y, unit=unit)
 
@@ -644,14 +642,14 @@ def create_tzyx_axes(
     pixel_size_y: float,
     pixel_size_z: float,
     unit: str = "micrometer",
-) -> List[Axis]:
+) -> list[Axis]:
     """Create axes for time-series 3D images (T, Z, Y, X) from TCZYX dimension order."""
     return create_axes("tzyx", pixel_size_x, pixel_size_y, pixel_size_z, unit=unit)
 
 
 def create_tcyx_axes(
     pixel_size_x: float, pixel_size_y: float, unit: str = "micrometer"
-) -> List[Axis]:
+) -> list[Axis]:
     """Create axes for time-series multichannel 2D images (T, C, Y, X)."""
     return create_axes("tcyx", pixel_size_x, pixel_size_y, unit=unit)
 
@@ -661,12 +659,12 @@ def create_tczyx_axes(
     pixel_size_y: float,
     pixel_size_z: float,
     unit: str = "micrometer",
-) -> List[Axis]:
+) -> list[Axis]:
     """Create axes for time-series multichannel 3D images (T, C, Z, Y, X)."""
     return create_axes("tczyx", pixel_size_x, pixel_size_y, pixel_size_z, unit=unit)
 
 
-def create_scale_transformation(scales: List[float]) -> ScaleTransformation:
+def create_scale_transformation(scales: list[float]) -> ScaleTransformation:
     """Create a scale transformation.
 
     Args:
@@ -679,7 +677,7 @@ def create_scale_transformation(scales: List[float]) -> ScaleTransformation:
 
 
 def create_translation_transformation(
-    translation: List[float],
+    translation: list[float],
 ) -> TranslationTransformation:
     """Create a translation transformation.
 
@@ -695,7 +693,7 @@ def create_translation_transformation(
 # Backward compatibility aliases
 def create_2d_axes(
     pixel_size_x: float, pixel_size_y: float, unit: str = "micrometer"
-) -> List[Axis]:
+) -> list[Axis]:
     """Backward compatibility alias for create_yx_axes."""
     return create_yx_axes(pixel_size_x, pixel_size_y, unit)
 
@@ -705,6 +703,6 @@ def create_3d_axes(
     pixel_size_y: float,
     pixel_size_z: float,
     unit: str = "micrometer",
-) -> List[Axis]:
+) -> list[Axis]:
     """Backward compatibility alias for create_zyx_axes."""
     return create_zyx_axes(pixel_size_x, pixel_size_y, pixel_size_z, unit)

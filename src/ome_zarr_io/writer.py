@@ -4,7 +4,7 @@ import math
 import warnings
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Union, cast
+from typing import Any, Literal, cast
 
 import dask.array as da
 import numpy as np
@@ -46,20 +46,20 @@ class Writer:
 
     def __init__(
         self,
-        path: Union[str, Path],
-        image: Union[da.Array, np.ndarray],
-        dims: List[str],
-        axis_units: Union[List[Axis], Dict[str, Any]],
+        path: str | Path,
+        image: da.Array | np.ndarray,
+        dims: list[str],
+        axis_units: list[Axis] | dict[str, Any],
         downscale_method: Literal["mean", "nearest", "gaussian"] = "mean",
-        scale_transformations: Optional[Dict[str, Any]] = None,
-        downscale_levels: Optional[int] = None,
+        scale_transformations: dict[str, Any] | None = None,
+        downscale_levels: int | None = None,
         downscale_factor: int = 2,
         overwrite: bool = False,
-        omero_metadata: Optional[Omero] = None,
-        channels: Optional[Union[Dict[str, Any], List[Any], Omero]] = None,
-        colors: Optional[Literal["random"]] = None,
+        omero_metadata: Omero | None = None,
+        channels: dict[str, Any] | list[Any] | Omero | None = None,
+        colors: Literal["random"] | None = None,
         color_seed: int = 0,
-        name: Optional[str] = None,
+        name: str | None = None,
     ):
         """Initialize the OME-Zarr writer.
 
@@ -142,7 +142,7 @@ class Writer:
         self.omero_metadata = omero_metadata
         if omero_metadata is not None:
             self._warn_omero_deprecated("omero_metadata")
-        self._channel_specs: Optional[List[ChannelSpec]] = None
+        self._channel_specs: list[ChannelSpec] | None = None
         self.color_seed = color_seed
         if channels is not None:
             if omero_metadata is not None:
@@ -157,7 +157,7 @@ class Writer:
                     normalize_color(channel.color)
 
     @classmethod
-    def from_existing(cls, path: Union[str, Path], **unexpected: Any) -> "Writer":
+    def from_existing(cls, path: str | Path, **unexpected: Any) -> "Writer":
         """Attach a Writer to an OME-Zarr image that is already on disk.
 
         The returned Writer is only for adding to the image, with
@@ -246,7 +246,7 @@ class Writer:
         return writer
 
     @staticmethod
-    def _read_pyramid(path: Path, reader: Reader) -> "tuple[List[float], int]":
+    def _read_pyramid(path: Path, reader: Reader) -> "tuple[list[float], int]":
         """Level-0 scale and downscale factor of an image on disk.
 
         Raises a ValueError unless every level is exactly what this library would
@@ -266,8 +266,8 @@ class Writer:
         if multiscale.coordinateTransformations:
             raise unsupported("the multiscale has its own coordinateTransformations")
 
-        shapes: List[tuple] = []
-        scales: List[List[float]] = []
+        shapes: list[tuple] = []
+        scales: list[list[float]] = []
         for level, dataset in enumerate(multiscale.datasets):
             if any(
                 isinstance(t, TranslationTransformation)
@@ -342,7 +342,7 @@ class Writer:
             stacklevel=3,
         )
 
-    def _init_channels(self, channels: Any, colors: Optional[str]) -> None:
+    def _init_channels(self, channels: Any, colors: str | None) -> None:
         if "c" not in self.dims:
             raise ValueError("channels requires a 'c' axis in dims")
         parsed = parse_channels(channels, colors)
@@ -359,7 +359,7 @@ class Writer:
             self._channel_specs = parsed
 
     @property
-    def downscale_levels(self) -> Optional[int]:
+    def downscale_levels(self) -> int | None:
         """Get the number of downscale levels from the downscaler."""
         return self.downscaler.downscale_levels
 
@@ -374,7 +374,7 @@ class Writer:
 
         return cast(Literal["mean", "nearest"], self.downscaler.downscale_method)
 
-    def _create_downscaled_arrays(self) -> List[da.Array]:
+    def _create_downscaled_arrays(self) -> list[da.Array]:
         """Create downscaled arrays for multiscale representation.
 
         Uses the Downscaler instance to create a list of dask arrays where each
@@ -389,7 +389,7 @@ class Writer:
 
     def _create_coordinate_transformations_for_levels(
         self,
-    ) -> List[List[ScaleTransformation]]:
+    ) -> list[list[ScaleTransformation]]:
         """Create coordinate transformations for each downscale level.
 
         Uses the Downscaler instance to create coordinate transformations for each
@@ -403,7 +403,7 @@ class Writer:
             self._base_scale_transformations()
         )
 
-    def _base_scale_transformations(self) -> List[ScaleTransformation]:
+    def _base_scale_transformations(self) -> list[ScaleTransformation]:
         """Level-0 scale transformations; unit scale if none were provided.
 
         Downscaled levels are derived from these, so even without user-provided
@@ -415,10 +415,10 @@ class Writer:
 
     def _process_axis_units(
         self,
-        axis_units: Union[List[Axis], Dict[str, Any]],
-        dims: List[str],
+        axis_units: list[Axis] | dict[str, Any],
+        dims: list[str],
         image_shape: Any,
-    ) -> List[Axis]:
+    ) -> list[Axis]:
         """Process axis_units parameter and create a list of Axis objects.
 
         Args:
@@ -467,8 +467,8 @@ class Writer:
             )
 
     def _create_axes_from_dict(
-        self, axis_dict: Dict[str, Any], dims: List[str]
-    ) -> List[Axis]:
+        self, axis_dict: dict[str, Any], dims: list[str]
+    ) -> list[Axis]:
         """Create Axis objects from a dictionary specification.
 
         Args:
@@ -483,8 +483,8 @@ class Writer:
         return self._create_axes_from_per_dimension_dict(axis_dict, dims)
 
     def _create_axes_from_per_dimension_dict(
-        self, axis_dict: Dict[str, Any], dims: List[str]
-    ) -> List[Axis]:
+        self, axis_dict: dict[str, Any], dims: list[str]
+    ) -> list[Axis]:
         """Create Axis objects from per-dimension unit specification.
 
         Args:
@@ -534,9 +534,9 @@ class Writer:
 
     def _process_scale_transformations(
         self,
-        scale_transformations: Optional[Dict[str, Any]],
-        dims: List[str],
-    ) -> Optional[List[ScaleTransformation]]:
+        scale_transformations: dict[str, Any] | None,
+        dims: list[str],
+    ) -> list[ScaleTransformation] | None:
         """Convert the scale_transformations dict into ScaleTransformation objects.
 
         Args:
@@ -563,9 +563,9 @@ class Writer:
 
     def _create_scale_transformation_from_dict(
         self,
-        transform_dict: Dict[str, Any],
-        dims: List[str],
-    ) -> List[ScaleTransformation]:
+        transform_dict: dict[str, Any],
+        dims: list[str],
+    ) -> list[ScaleTransformation]:
         """Create a ScaleTransformation object from a dictionary specification.
 
         Args:
@@ -657,7 +657,7 @@ class Writer:
                 f"dimensions ({len(self.dims)})"
             )
 
-        def level_scale(level: int) -> List[float]:
+        def level_scale(level: int) -> list[float]:
             for t in datasets[level].get("coordinateTransformations", []):
                 if t.get("type") == "scale" and "scale" in t:
                     return [float(v) for v in t["scale"]]
@@ -717,18 +717,18 @@ class Writer:
     def add_labels(
         self,
         name: str,
-        array: Union[da.Array, np.ndarray],
-        colors: Optional[List[Dict[str, Any]]] = None,
-        properties: Optional[List[Dict[str, Any]]] = None,
+        array: da.Array | np.ndarray,
+        colors: list[dict[str, Any]] | None = None,
+        properties: list[dict[str, Any]] | None = None,
         source_image: str = "../../",
         overwrite: bool = False,
-        downscale_method: Optional[Literal["mean", "nearest", "gaussian"]] = "nearest",
-        downscale_levels: Optional[int] = None,
-        downscale_factor: Optional[int] = None,
-        chunks: Optional[Union[int, tuple, str]] = None,
-        shards: Optional[Union[int, tuple]] = None,
-        compressors: Optional[CompressorsLike] = None,
-        source_level: Optional[int] = None,
+        downscale_method: Literal["mean", "nearest", "gaussian"] | None = "nearest",
+        downscale_levels: int | None = None,
+        downscale_factor: int | None = None,
+        chunks: int | tuple | str | None = None,
+        shards: int | tuple | None = None,
+        compressors: CompressorsLike | None = None,
+        source_level: int | None = None,
     ) -> zarr.Group:
         """Attach a label image to an existing OME-Zarr image group.
 
@@ -878,7 +878,7 @@ class Writer:
 
         labels_group = root_group.require_group("labels")
         labels_group_ome_attrs = ome_of(labels_group)
-        labels: List[str] = labels_group_ome_attrs.get("labels", [])
+        labels: list[str] = labels_group_ome_attrs.get("labels", [])
         if name in labels and not overwrite:
             raise ValueError(f"Label '{name}' already exists in this image group")
 
@@ -921,7 +921,7 @@ class Writer:
             dataset = Dataset(
                 path=str(level),
                 coordinateTransformations=cast(
-                    List[Union[ScaleTransformation, TranslationTransformation]],
+                    list[ScaleTransformation | TranslationTransformation],
                     transformations,
                 ),
             )
@@ -933,7 +933,7 @@ class Writer:
             name=name,
         )
 
-        image_label: Dict[str, Any] = {
+        image_label: dict[str, Any] = {
             "version": "0.5",
             "source": {"image": source_image},
         }
@@ -965,7 +965,7 @@ class Writer:
 
     def add_channels(
         self,
-        array: Union[da.Array, np.ndarray],
+        array: da.Array | np.ndarray,
         channels: Any,
         downscale_method: Literal["mean", "nearest"] = "mean",
     ) -> None:
@@ -1119,7 +1119,7 @@ class Writer:
         levels = scaler.create_downscaled_arrays(new)
 
         old_shapes = [t.shape for t in targets]
-        window_values: Optional[np.ndarray] = None
+        window_values: np.ndarray | None = None
         try:
             for level, (target, data) in enumerate(zip(targets, levels)):
                 if tuple(data.shape) != tuple(
@@ -1146,7 +1146,7 @@ class Writer:
 
         # Metadata last, so an interruption never leaves omero describing missing data.
         ome["omero"] = {
-            **cast(Dict[str, Any], omero),  # a dict: checked with `existing` above
+            **cast(dict[str, Any], omero),  # a dict: checked with `existing` above
             "channels": existing + [self._channel_dict(c) for c in resolved.channels],
         }
         root_group.attrs["ome"] = ome
@@ -1154,9 +1154,9 @@ class Writer:
         self.image = Reader(self.path)._base_level_array(0)
 
     @staticmethod
-    def _channel_dict(channel: Any) -> Dict[str, Any]:
+    def _channel_dict(channel: Any) -> dict[str, Any]:
         """An omero channel as it is stored in zarr.json (None fields left out)."""
-        out: Dict[str, Any] = {}
+        out: dict[str, Any] = {}
         if channel.window is not None:
             w = channel.window
             out["window"] = {"start": w.start, "min": w.min, "end": w.end, "max": w.max}
@@ -1168,9 +1168,9 @@ class Writer:
 
     def write(
         self,
-        chunks: Optional[Union[int, tuple, str]] = None,
-        shards: Optional[Union[int, tuple]] = None,
-        compressors: Optional[CompressorsLike] = None,
+        chunks: int | tuple | str | None = None,
+        shards: int | tuple | None = None,
+        compressors: CompressorsLike | None = None,
     ) -> None:
         """Write the image as OME-Zarr.
 
@@ -1211,14 +1211,14 @@ class Writer:
         )
 
         # Generate downscaled arrays
-        arrays: List[da.Array] = self._create_downscaled_arrays()
+        arrays: list[da.Array] = self._create_downscaled_arrays()
 
         # Generate coordinate transformations for each level
         level_transformations = self._create_coordinate_transformations_for_levels()
 
         # Create datasets for each resolution level
         datasets = []
-        level0: Optional[np.ndarray] = None
+        level0: np.ndarray | None = None
         for level, array in enumerate(arrays):
 
             # Prepare args for zarr.create_array
@@ -1260,7 +1260,7 @@ class Writer:
             dataset = Dataset(
                 path=str(level),
                 coordinateTransformations=cast(
-                    List[Union[ScaleTransformation, TranslationTransformation]],
+                    list[ScaleTransformation | TranslationTransformation],
                     transformations,
                 ),
             )

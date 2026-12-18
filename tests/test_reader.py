@@ -6,8 +6,9 @@ import shutil
 import numpy as np
 import pytest
 from jsonschema.exceptions import ValidationError
-from invalid_cases import make_broken_copy
+from invalid_cases import SEMANTIC_IMAGE_CASES, make_broken_copy
 
+from ome_zarr_io import validate
 from ome_zarr_io.writer import Writer
 from ome_zarr_io.reader import PhysicalSize, Reader
 from ome_zarr_io.schema_models import (
@@ -255,11 +256,12 @@ class TestLabels:
 
 
 class TestValidation:
-    def test_validate_valid_fileset(self, reader):
-        assert reader.validate() is True
-
-    def test_get_validation_errors_empty_for_valid_fileset(self, reader):
-        assert reader.get_validation_errors() == []
+    def test_validate_returns_the_same_report_as_validate_function(
+        self, reader, written_image_path
+    ):
+        report = reader.validate()
+        assert report  # truthy when valid
+        assert report.to_dict() == validate(written_image_path).to_dict()
 
     # Broken images the Reader can still open (metadata parses but is invalid).
     @pytest.mark.parametrize(
@@ -283,12 +285,22 @@ class TestValidation:
         broken = make_broken_copy(
             written_image_path, tmp_path / "broken.zarr", mutate, label
         )
-        reader = Reader(broken)
+        with pytest.raises(ValidationError, match="is not a valid OME-Zarr fileset"):
+            Reader(broken).validate()
+        assert not validate(broken)
 
-        with pytest.raises(ValidationError):
-            reader.validate()
-        assert reader.get_validation_errors() != []
-        assert not reader.report()
+    @pytest.mark.parametrize(
+        "case_id,mutate,expected",
+        SEMANTIC_IMAGE_CASES,
+        ids=[c[0] for c in SEMANTIC_IMAGE_CASES],
+    )
+    def test_validate_runs_the_checks_beyond_the_schema(
+        self, written_image_path, tmp_path, case_id, mutate, expected
+    ):
+        """Before 0.15.0, Reader.validate() checked the schema only and passed these."""
+        broken = make_broken_copy(written_image_path, tmp_path / "broken.zarr", mutate)
+        with pytest.raises(ValidationError, match=expected):
+            Reader(broken).validate()
 
     def test_errors_in_label_are_found_even_if_image_is_valid(
         self, written_image_path, tmp_path
@@ -299,8 +311,23 @@ class TestValidation:
             lambda a: a["ome"].pop("image-label"),
             "nuclei",
         )
-        errors = Reader(broken).get_validation_errors()
-        assert len(errors) == 1 and "image-label" in errors[0]
+        (issue,) = validate(broken).errors
+        assert issue.location == "labels/nuclei" and "image-label" in issue.message
+
+    def test_deprecated_methods_warn_and_agree_with_validate(
+        self, written_image_path, tmp_path
+    ):
+        broken = make_broken_copy(
+            written_image_path,
+            tmp_path / "broken.zarr",
+            lambda a: a["ome"].update(version="0.4"),
+        )
+        reader = Reader(broken)
+        expected = validate(broken)
+        with pytest.warns(DeprecationWarning, match="get_validation_errors"):
+            assert reader.get_validation_errors() == [str(e) for e in expected.errors]
+        with pytest.warns(DeprecationWarning, match=r"Reader\.report"):
+            assert reader.report().to_dict() == expected.to_dict()
 
 
 class TestPhysicalSize:

@@ -63,7 +63,7 @@ CI (`.github/workflows/`):
 ## Architecture
 
 The public API is re-exported from `src/ome_zarr_io/__init__.py`: `Writer`, `PlateWriter`,
-`Reader`, `PhysicalSize`, `LevelTransform`, `OMEZarrValidator`, `validate`, `FilesetReport`,
+`Reader`, `PhysicalSize`, `LevelTransform`, `validate`, `FilesetReport`,
 `ValidationIssue`, `Axis`, `random_colors`. Removals and migrations are recorded in
 `docs/changelog.md`; add an entry there for any user-visible change.
 
@@ -119,7 +119,9 @@ The public API is re-exported from `src/ome_zarr_io/__init__.py`: `Writer`, `Pla
 
 - **`reader.py`** (`Reader`, `PhysicalSize`, `LevelTransform`): opens an image group
   read-only (for a plate, open a field such as `plate.zarr/A/1/0`). Provides:
-  - `validate()` / `get_validation_errors()` / `report()`
+  - `validate()`: runs `ome_zarr_io.validate` on the image, raises `ValidationError` if invalid,
+    returns the `FilesetReport` otherwise (`get_validation_errors()` and `report()` are
+    deprecated wrappers)
   - `channel_names` and `get_channel(name, level, as_type)`, which resolve channels by OMERO
     label against the raw `omero.channels` list, so unlabeled channels don't shift indices
   - `label_names` and `get_label(...)`
@@ -138,13 +140,15 @@ The public API is re-exported from `src/ome_zarr_io/__init__.py`: `Writer`, `Pla
   (`"nearest"`, `"mean"` for downscaling, `"linear"` for upscaling via scipy), then crops or
   edge-pads to the exact stored level shape.
 
-- **`validator.py`** (`OMEZarrValidator`): loads every `*.schema` under
+- **`_validator.py`** (`OMEZarrValidator`, internal; the top-level name is deprecated): loads
+  every `*.schema` under
   `spec/<version>/schemas/` into a `referencing.Registry` (keyed by `$id`) and validates
   attribute dicts with `Draft202012Validator`. Schema type names (`"image"`, `"label"`,
   `"plate"`, `"well"`, `"ome_zarr"`, and `strict_*` variants) map to `<type>.schema` files.
   `iter_issues` yields the individual errors.
 
-- **`report.py`** (`validate`, `FilesetReport`, `ValidationIssue`): validates a whole
+- **`report.py`** (`validate`, `FilesetReport`, `ValidationIssue`): **the** validation entry
+  point; every other public validation path (`Reader.validate`, the CLI) goes through it. Validates a whole
   fileset (image, plate with all wells/fields/labels, well, or bioformats2raw layout, local
   or URL) and **never raises on bad metadata**. Problems go into `report.errors` with a
   location. `bool(report)` / `is_valid`, `to_dict()`, `raise_if_invalid()`.

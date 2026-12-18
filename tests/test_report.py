@@ -76,9 +76,9 @@ class TestValidFileset:
     def test_accepts_str_and_path(self, valid_fileset):
         assert validate(str(valid_fileset)).is_valid
 
-    def test_reader_report_matches_validate(self, valid_fileset):
+    def test_reader_validate_matches_validate(self, valid_fileset):
         assert (
-            Reader(valid_fileset).report().to_dict()
+            Reader(valid_fileset).validate().to_dict()
             == validate(valid_fileset).to_dict()
         )
 

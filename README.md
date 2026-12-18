@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Turku-BioImaging/ome-zarr-io/main/docs/_static/logo.svg" alt="ome-zarr-io logo" width="160">
+</p>
+
 # ome-zarr-io
 
 Read, write, and validate OME-Zarr 0.5 images and high-content-screening plates: from a NumPy array to a spec-compliant OME-Zarr image in a few lines of Python.

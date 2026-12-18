@@ -12,7 +12,7 @@ from invalid_cases import (
     read_attrs,
 )
 from axes_helpers import make_axes
-from ome_zarr_io.validator import OMEZarrValidator
+from ome_zarr_io._validator import OMEZarrValidator
 from ome_zarr_io.schema_models import (
     OMEZarrImageMetadata,
     OMEMetadata,
@@ -241,3 +241,11 @@ def test_iter_issues_returns_structured_paths(validator, valid_image_attrs):
 def test_iter_issues_unknown_schema_type_raises(validator, valid_image_attrs):
     with pytest.raises(ValueError, match="Schema type 'nope' not found"):
         validator.iter_issues(valid_image_attrs, "nope")
+
+
+def test_top_level_validator_is_deprecated():
+    import ome_zarr_io
+
+    assert "OMEZarrValidator" not in ome_zarr_io.__all__
+    with pytest.warns(DeprecationWarning, match="OMEZarrValidator is deprecated"):
+        assert ome_zarr_io.OMEZarrValidator is OMEZarrValidator

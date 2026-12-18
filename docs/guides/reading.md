@@ -26,8 +26,9 @@ from ome_zarr_io import Reader
 
 reader = Reader("example.ome.zarr")
 
-# Validate against the OME-Zarr 0.5 spec
-reader.validate()  # raises jsonschema.exceptions.ValidationError if invalid
+# Same checks as ome_zarr_io.validate(); raises jsonschema.exceptions.ValidationError
+# listing every problem if the image is invalid, and returns the FilesetReport otherwise
+reader.validate()
 
 # Inspect metadata
 print(reader.dims)            # e.g. ["c", "z", "y", "x"]

@@ -1,5 +1,6 @@
 """Reader module for OME-Zarr 0.5 images."""
 
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -18,7 +19,6 @@ from .schema_models import (
 )
 from .resample import resample_array
 from .report import FilesetReport, validate as _validate_fileset
-from .validator import OMEZarrValidator
 
 
 @dataclass
@@ -30,6 +30,14 @@ class PhysicalSize:
 
 
 _SPATIAL_NAMES = ("z", "y", "x")
+
+
+def _warn_deprecated(old: str, new: str) -> None:
+    warnings.warn(
+        f"{old} is deprecated and will be removed; use ome_zarr_io.{new} instead.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
 
 @dataclass(frozen=True)
@@ -128,57 +136,40 @@ class Reader:
         self._root = zarr.open_group(str(self.path), mode="r")
         self._metadata = OMEZarrImageMetadata.from_dict(dict(self._root.attrs))
         self._multiscale: Multiscale = self._metadata.ome.multiscales[0]
-        self._validator = OMEZarrValidator()
 
     # -- Validation -----------------------------------------------------
 
-    def validate(self, strict: bool = False) -> bool:
-        """Validate the image (and any attached labels) against the OME-Zarr 0.5 schema.
+    def validate(self, strict: bool = False) -> FilesetReport:
+        """Validate the image and raise if it is invalid.
+
+        Runs exactly the checks of `ome_zarr_io.validate` on this image: the
+        OME-Zarr 0.5 schemas for the image and its labels, plus the checks that
+        need the data on disk (array dimensions, level counts, label dtypes, ...).
+        To inspect problems without an exception, call
+        ``ome_zarr_io.validate(path)`` instead.
 
         Args:
-            strict: If True, validate against the `strict_image`/`strict_label` schemas
-                instead of the permissive `image`/`label` schemas.
+            strict: If True, use the stricter ``strict_*`` schemas.
 
         Returns:
-            True if the image is valid.
+            The `FilesetReport` of the image, which is truthy.
 
         Raises:
-            jsonschema.exceptions.ValidationError: If validation fails.
+            jsonschema.exceptions.ValidationError: If any problem is found; the
+                message lists every issue.
         """
-        image_schema = "strict_image" if strict else "image"
-        self._validator.validate_metadata(dict(self._root.attrs), image_schema)
-
-        label_schema = "strict_label" if strict else "label"
-        for name in self.label_names:
-            label_group = self._label_group(name)
-            self._validator.validate_metadata(attrs_of(label_group), label_schema)
-
-        return True
+        report = _validate_fileset(self.path, strict=strict)
+        report.raise_if_invalid()
+        return report
 
     def get_validation_errors(self, strict: bool = False) -> list[str]:
-        """Return a list of validation error messages instead of raising."""
-        image_schema = "strict_image" if strict else "image"
-        errors = self._validator.get_validation_errors(
-            dict(self._root.attrs), image_schema
-        )
-
-        label_schema = "strict_label" if strict else "label"
-        for name in self.label_names:
-            label_group = self._label_group(name)
-            errors.extend(
-                self._validator.get_validation_errors(
-                    attrs_of(label_group), label_schema
-                )
-            )
-
-        return errors
+        """Deprecated: use ``ome_zarr_io.validate(path).errors``."""
+        _warn_deprecated("Reader.get_validation_errors()", "validate(path).errors")
+        return [str(issue) for issue in _validate_fileset(self.path, strict).errors]
 
     def report(self, strict: bool = False) -> FilesetReport:
-        """Return a structured `FilesetReport` (validity plus a summary of the image).
-
-        Unlike `validate()`, this never raises for invalid metadata; see
-        `ome_zarr_io.validate` for details.
-        """
+        """Deprecated: use ``ome_zarr_io.validate(path)``."""
+        _warn_deprecated("Reader.report()", "validate(path)")
         return _validate_fileset(self.path, strict=strict)
 
     # -- Channels ---------------------------------------------------------

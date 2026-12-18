@@ -37,6 +37,16 @@ report.raise_if_invalid()   # raises jsonschema.exceptions.ValidationError
 
 Use `strict=True` for the stricter schemas.
 
+`Reader.validate()` runs the same checks on an image you have opened, but raises
+`jsonschema.exceptions.ValidationError` (listing every issue) if the image is invalid. Use it where invalid data
+should stop your program, and `validate()` where you want to inspect or report problems.
+
+```python
+from ome_zarr_io import Reader
+
+report = Reader("example.ome.zarr").validate()  # raises if invalid
+```
+
 A plate is validated all the way down: its own metadata, every well it lists, and every field of view and label image
 in those wells. `issue.location` says where each problem is, for example `plate`, `A/1` (a well), `A/1/0` (a field) or
 `A/1/0/labels/cells`. Besides the schemas, it checks that each well's `path`, `rowIndex` and `columnIndex` agree, that

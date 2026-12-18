@@ -1,3 +1,7 @@
-# Pure formatting commits, skipped by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs)
-# Format src and tests with black
-5515a1f1e01c68ccf4c90524ff30184a11be9547
+# Purely mechanical commits, skipped by `git blame`
+# (setup-dev.sh runs: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# The PR that adds a commit here must be merged with "Create a merge commit";
+# squash and rebase merges change the hash.
+
+# Modernize type annotations (ruff UP autofix)
+ded560bcc035797cec0169677541194523f05fca

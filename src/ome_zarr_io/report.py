@@ -3,7 +3,8 @@
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeGuard, Union
+from typing import Any, TypeGuard
+from collections.abc import Sequence
 
 import zarr
 from jsonschema.exceptions import ValidationError
@@ -34,11 +35,11 @@ class LevelInfo:
     """One resolution level of a multiscale pyramid."""
 
     path: str
-    shape: Optional[Tuple[int, ...]] = None
-    chunks: Optional[Tuple[int, ...]] = None
-    dtype: Optional[str] = None
-    scale: Optional[List[float]] = None
-    translation: Optional[List[float]] = None
+    shape: tuple[int, ...] | None = None
+    chunks: tuple[int, ...] | None = None
+    dtype: str | None = None
+    scale: list[float] | None = None
+    translation: list[float] | None = None
 
 
 @dataclass
@@ -46,9 +47,9 @@ class ChannelInfo:
     """A channel described by the OMERO metadata."""
 
     index: int
-    label: Optional[str] = None
-    color: Optional[str] = None
-    window: Optional[Dict[str, Any]] = None
+    label: str | None = None
+    color: str | None = None
+    window: dict[str, Any] | None = None
 
     def __str__(self) -> str:
         extras = []
@@ -66,10 +67,10 @@ class LabelInfo:
 
     name: str
     n_levels: int = 0
-    dtype: Optional[str] = None
+    dtype: str | None = None
     has_colors: bool = False
     has_properties: bool = False
-    source: Optional[str] = None
+    source: str | None = None
 
     def __str__(self) -> str:
         extras = [self.dtype or "unknown dtype", f"{self.n_levels} levels"]
@@ -97,23 +98,23 @@ class FilesetReport:
     #: or ``"bf2raw"``.
     kind: str = "image"
     #: OME-Zarr version declared in the metadata, if any.
-    spec_version: Optional[str] = None
+    spec_version: str | None = None
     #: Zarr format of the root group (OME-Zarr 0.5 requires 3).
-    zarr_format: Optional[int] = None
+    zarr_format: int | None = None
     #: Name of the tool that wrote the fileset, if it declares one.
-    creator: Optional[str] = None
+    creator: str | None = None
     #: Axes of a root image.
-    axes: List[Dict[str, Any]] = field(default_factory=list)
+    axes: list[dict[str, Any]] = field(default_factory=list)
     #: Resolution levels of a root image.
-    levels: List[LevelInfo] = field(default_factory=list)
+    levels: list[LevelInfo] = field(default_factory=list)
     #: Channels of a root image, from its OMERO metadata.
-    channels: List[ChannelInfo] = field(default_factory=list)
+    channels: list[ChannelInfo] = field(default_factory=list)
     #: Label images of a root image.
-    labels: List[LabelInfo] = field(default_factory=list)
+    labels: list[LabelInfo] = field(default_factory=list)
     #: Short facts about a plate, well or bioformats2raw root.
-    details: Dict[str, Any] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
     #: Every problem found; empty when the fileset is valid.
-    errors: List[ValidationIssue] = field(default_factory=list)
+    errors: list[ValidationIssue] = field(default_factory=list)
 
     @property
     def is_valid(self) -> bool:
@@ -123,7 +124,7 @@ class FilesetReport:
     def __bool__(self) -> bool:
         return self.is_valid
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """JSON-serializable representation of the report."""
         result = asdict(self)
         result["is_valid"] = self.is_valid
@@ -204,14 +205,14 @@ def _kind(ome: Any) -> str:
     return "image"
 
 
-def _describe_node(kind: str, ome: Any) -> Dict[str, Any]:
+def _describe_node(kind: str, ome: Any) -> dict[str, Any]:
     """Short facts about a plate, well or bioformats2raw root."""
     if not isinstance(ome, dict):
         return {}
     if kind == "plate" and isinstance(ome.get("plate"), dict):
         plate = ome["plate"]
         rows, columns = plate.get("rows"), plate.get("columns")
-        details: Dict[str, Any] = {}
+        details: dict[str, Any] = {}
         if plate.get("name"):
             details["name"] = plate["name"]
         if isinstance(rows, list) and isinstance(columns, list):
@@ -229,7 +230,7 @@ def _describe_node(kind: str, ome: Any) -> Dict[str, Any]:
     return {}
 
 
-def _first_multiscale(ome: Any) -> Dict[str, Any]:
+def _first_multiscale(ome: Any) -> dict[str, Any]:
     if isinstance(ome, dict):
         multiscales = ome.get("multiscales")
         if isinstance(multiscales, list) and multiscales:
@@ -238,13 +239,13 @@ def _first_multiscale(ome: Any) -> Dict[str, Any]:
     return {}
 
 
-def _dataset_count(multiscale: Dict[str, Any]) -> Optional[int]:
+def _dataset_count(multiscale: dict[str, Any]) -> int | None:
     """Number of entries in a multiscale's `datasets`, or None if it is malformed."""
     datasets = multiscale.get("datasets")
     return len(datasets) if isinstance(datasets, list) and datasets else None
 
 
-def _transformation(transformations: Any, kind: str) -> Optional[List[float]]:
+def _transformation(transformations: Any, kind: str) -> list[float] | None:
     if isinstance(transformations, list):
         for t in transformations:
             if isinstance(t, dict) and t.get("type") == kind:
@@ -255,11 +256,11 @@ def _transformation(transformations: Any, kind: str) -> Optional[List[float]]:
 
 
 def _describe_levels(
-    group: zarr.Group, multiscale: Dict[str, Any], location: str
-) -> Tuple[List[LevelInfo], List[ValidationIssue]]:
+    group: zarr.Group, multiscale: dict[str, Any], location: str
+) -> tuple[list[LevelInfo], list[ValidationIssue]]:
     """Summarize pyramid levels, checking that listed arrays exist on disk."""
-    levels: List[LevelInfo] = []
-    issues: List[ValidationIssue] = []
+    levels: list[LevelInfo] = []
+    issues: list[ValidationIssue] = []
     n_axes = (
         len(multiscale["axes"]) if isinstance(multiscale.get("axes"), list) else None
     )
@@ -336,7 +337,7 @@ def _describe_levels(
     return levels, issues
 
 
-def _describe_channels(ome: Any) -> List[ChannelInfo]:
+def _describe_channels(ome: Any) -> list[ChannelInfo]:
     omero = ome.get("omero") if isinstance(ome, dict) else None
     channels = omero.get("channels") if isinstance(omero, dict) else None
     if not isinstance(channels, list):
@@ -354,14 +355,14 @@ def _describe_channels(ome: Any) -> List[ChannelInfo]:
 
 
 def _check_channels(
-    ome: Any, axes: List[Dict[str, Any]], levels: Any, location: str = "image"
-) -> List[ValidationIssue]:
+    ome: Any, axes: list[dict[str, Any]], levels: Any, location: str = "image"
+) -> list[ValidationIssue]:
     """Semantic OMERO checks the JSON schema does not express."""
     omero = ome.get("omero") if isinstance(ome, dict) else None
     channels = omero.get("channels") if isinstance(omero, dict) else None
     if not isinstance(channels, list):
         return []
-    issues: List[ValidationIssue] = []
+    issues: list[ValidationIssue] = []
 
     def add(path: str, message: str) -> None:
         issues.append(ValidationIssue(f"ome.omero.{path}", message, location))
@@ -417,8 +418,8 @@ def _describe_label(
     validator: OMEZarrValidator,
     strict: bool,
     prefix: str = "",
-    image_level_count: Optional[int] = None,
-) -> Tuple[LabelInfo, List[ValidationIssue]]:
+    image_level_count: int | None = None,
+) -> tuple[LabelInfo, list[ValidationIssue]]:
     location = _join(prefix, f"labels/{name}")
     attrs = dict(label_group.attrs)
     ome = attrs.get("ome")
@@ -484,7 +485,7 @@ def _join(prefix: str, path: str) -> str:
     return f"{prefix}/{path}" if prefix else path
 
 
-def _child_group(group: zarr.Group, path: str) -> Optional[zarr.Group]:
+def _child_group(group: zarr.Group, path: str) -> zarr.Group | None:
     try:
         node = group[path]
     except KeyError:
@@ -497,8 +498,8 @@ def _is_int(value: Any) -> TypeGuard[int]:
 
 
 def _version_issues(
-    ome: Any, expected: Optional[str], location: str
-) -> List[ValidationIssue]:
+    ome: Any, expected: str | None, location: str
+) -> list[ValidationIssue]:
     """NGFF 0.5: the OME-Zarr version MUST be consistent within a hierarchy."""
     if expected is None or not isinstance(ome, dict):
         return []
@@ -521,12 +522,12 @@ def _inspect_image(
     validator: OMEZarrValidator,
     strict: bool,
     prefix: str = "",
-) -> Tuple[
-    List[Dict[str, Any]],
-    List[LevelInfo],
-    List[ChannelInfo],
-    List[LabelInfo],
-    List[ValidationIssue],
+) -> tuple[
+    list[dict[str, Any]],
+    list[LevelInfo],
+    list[ChannelInfo],
+    list[LabelInfo],
+    list[ValidationIssue],
 ]:
     """Describe an image group and run the checks the image schema cannot express.
 
@@ -534,7 +535,7 @@ def _inspect_image(
     is used to say where each issue was found.
     """
     location = prefix or "image"
-    issues: List[ValidationIssue] = []
+    issues: list[ValidationIssue] = []
 
     multiscale = _first_multiscale(ome)
     raw_axes = multiscale.get("axes")
@@ -548,7 +549,7 @@ def _inspect_image(
     channels = _describe_channels(ome)
     issues.extend(_check_channels(ome, axes, levels, location))
 
-    labels: List[LabelInfo] = []
+    labels: list[LabelInfo] = []
     if "labels" in group:
         labels_group = group["labels"]
         labels_ome = dict(labels_group.attrs).get("ome")
@@ -581,17 +582,17 @@ def _check_well(
     ome: Any,
     validator: OMEZarrValidator,
     strict: bool,
-    version: Optional[str],
+    version: str | None,
     prefix: str = "",
-    acquisition_ids: Optional[List[Any]] = None,
-) -> List[ValidationIssue]:
+    acquisition_ids: list[Any] | None = None,
+) -> list[ValidationIssue]:
     """Check a well's fields of view: each listed image must exist and be a valid image.
 
     `acquisition_ids` are the ids declared by the enclosing plate; pass None when the
     well is validated on its own, in which case acquisitions cannot be checked.
     """
     location = prefix or "well"
-    issues: List[ValidationIssue] = []
+    issues: list[ValidationIssue] = []
     well = ome.get("well") if isinstance(ome, dict) else None
     images = well.get("images") if isinstance(well, dict) else None
     if not isinstance(images, list):
@@ -662,7 +663,7 @@ def _check_well(
     return issues
 
 
-def _names(items: Any) -> Optional[List[Any]]:
+def _names(items: Any) -> list[Any] | None:
     """The `name` of each row/column object, or None if the list is malformed."""
     if not isinstance(items, list):
         return None
@@ -674,10 +675,10 @@ def _check_plate(
     ome: Any,
     validator: OMEZarrValidator,
     strict: bool,
-    version: Optional[str],
-) -> List[ValidationIssue]:
+    version: str | None,
+) -> list[ValidationIssue]:
     """Plate rules the schema cannot express, then every listed well and its fields."""
-    issues: List[ValidationIssue] = []
+    issues: list[ValidationIssue] = []
     plate = ome.get("plate") if isinstance(ome, dict) else None
     if not isinstance(plate, dict):
         return issues  # reported by schema validation
@@ -757,7 +758,7 @@ def _check_plate(
     return issues
 
 
-def validate(path: Union[str, Path], strict: bool = False) -> FilesetReport:
+def validate(path: str | Path, strict: bool = False) -> FilesetReport:
     """Validate an OME-Zarr 0.5 fileset and summarize what it contains.
 
     Unlike `Reader`, this never fails on malformed metadata: every problem found is

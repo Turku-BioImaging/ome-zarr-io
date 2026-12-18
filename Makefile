@@ -22,7 +22,7 @@ test-fast:  ## Run tests excluding slow tests
 	pytest tests/ -v -m "not slow"
 
 lint:  ## Run linting
-	flake8 src/ tests/
+	ruff check src/ tests/
 	mypy src/
 
 format:  ## Format code

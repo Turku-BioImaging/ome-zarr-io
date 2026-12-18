@@ -1,6 +1,6 @@
 """Test axis_units parameter functionality."""
 
-from typing import List, Dict, Any
+from typing import Any
 import numpy as np
 import pytest
 
@@ -18,7 +18,7 @@ class TestAxisUnits:
         dims = ["c", "z", "y", "x"]
 
         # Create axis units as a list of Axis objects
-        axis_units: List[Axis] = [
+        axis_units: list[Axis] = [
             Axis(name="c", type="channel"),
             Axis(name="z", type="space", unit="micrometer"),
             Axis(name="y", type="space", unit="micrometer"),
@@ -61,7 +61,7 @@ class TestAxisUnits:
         dims = ["t", "c", "z", "y", "x"]
 
         # Create axis units as a dictionary
-        axis_units: Dict[str, Any] = {
+        axis_units: dict[str, Any] = {
             "t": "second",
             "z": "nanometer",
             "y": "nanometer",
@@ -107,7 +107,7 @@ class TestAxisUnits:
         dims = ["y", "x"]
 
         # Create axis units with per-dimension specification
-        axis_units: Dict[str, Any] = {"y": "micrometer", "x": "micrometer"}
+        axis_units: dict[str, Any] = {"y": "micrometer", "x": "micrometer"}
 
         # Create OME-Zarr image
         ome_zarr_image = Writer(
@@ -135,7 +135,7 @@ class TestAxisUnits:
         dims = ["c", "y", "x"]
 
         # Create axis units with wrong length
-        axis_units: List[Axis] = [
+        axis_units: list[Axis] = [
             Axis(name="c", type="channel"),
             Axis(name="y", type="space", unit="micrometer"),
             # Missing X axis
@@ -158,7 +158,7 @@ class TestAxisUnits:
         image = np.random.randint(0, 255, size=(2, 64, 64), dtype=np.uint8)  # 3D image
         dims = ["y", "x"]  # Only 2D dims
 
-        axis_units: Dict[str, Any] = {"y": "micrometer", "x": "micrometer"}
+        axis_units: dict[str, Any] = {"y": "micrometer", "x": "micrometer"}
 
         with pytest.raises(
             ValueError, match="Length of dims.*must match number of image dimensions"
@@ -176,7 +176,7 @@ class TestAxisUnits:
         image = np.random.randint(0, 255, size=(64, 64), dtype=np.uint8)
         dims = ["y", "invalid"]  # Invalid dimension name
 
-        axis_units: Dict[str, Any] = {"y": "micrometer", "invalid": "micrometer"}
+        axis_units: dict[str, Any] = {"y": "micrometer", "invalid": "micrometer"}
 
         with pytest.raises(ValueError, match="Unknown dimension 'invalid'"):
             Writer(

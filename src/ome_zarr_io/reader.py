@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Tuple, Union
+from typing import Literal
 
 import dask.array as da
 import numpy as np
@@ -26,7 +26,7 @@ class PhysicalSize:
     """Physical size of a single axis (e.g. pixel/voxel spacing)."""
 
     value: float
-    unit: Optional[str]
+    unit: str | None
 
 
 _SPATIAL_NAMES = ("z", "y", "x")
@@ -43,14 +43,14 @@ class LevelTransform:
 
     level: int
     path: str
-    axes: Tuple[str, ...]
-    scale: Tuple[float, ...]
-    translation: Tuple[float, ...]
-    downsample_factor: Tuple[float, ...]
-    _units: Tuple[Optional[str], ...]
-    _axis_types: Tuple[Optional[str], ...]
+    axes: tuple[str, ...]
+    scale: tuple[float, ...]
+    translation: tuple[float, ...]
+    downsample_factor: tuple[float, ...]
+    _units: tuple[str | None, ...]
+    _axis_types: tuple[str | None, ...]
 
-    def _spatial_indices(self) -> List[int]:
+    def _spatial_indices(self) -> list[int]:
         return [
             i
             for i, (name, typ) in enumerate(zip(self.axes, self._axis_types))
@@ -58,7 +58,7 @@ class LevelTransform:
         ]
 
     @property
-    def physical_voxel_size(self) -> Dict[str, PhysicalSize]:
+    def physical_voxel_size(self) -> dict[str, PhysicalSize]:
         """Size and unit of one voxel along each spatial axis.
 
         E.g. ``{"y": PhysicalSize(0.5, "micrometer"), "x": PhysicalSize(0.5, "micrometer")}``.
@@ -71,12 +71,12 @@ class LevelTransform:
         }
 
     @property
-    def physical_pixel_size(self) -> Dict[str, PhysicalSize]:
+    def physical_pixel_size(self) -> dict[str, PhysicalSize]:
         """Alias of `physical_voxel_size`, convenient for 2D data."""
         return self.physical_voxel_size
 
     @property
-    def common_spatial_unit(self) -> Optional[str]:
+    def common_spatial_unit(self) -> str | None:
         """The unit if all spatial axes share one, else None (absent or mixed).
 
         When this is None, read the per-axis units from `physical_voxel_size`.
@@ -85,7 +85,7 @@ class LevelTransform:
         return units.pop() if len(units) == 1 else None
 
 
-def _compose(n_axes: int, transforms: list) -> Tuple[List[float], List[float]]:
+def _compose(n_axes: int, transforms: list) -> tuple[list[float], list[float]]:
     """Fold a list of scale/translation transforms into one (scale, translation)."""
     scale, translation = [1.0] * n_axes, [0.0] * n_axes
     for t in transforms:
@@ -111,7 +111,7 @@ def _compose(n_axes: int, transforms: list) -> Tuple[List[float], List[float]]:
 class Reader:
     """Reads and validates an OME-Zarr 0.5 image (a Zarr group with ``multiscales``)."""
 
-    def __init__(self, path: Union[str, Path]):
+    def __init__(self, path: str | Path):
         """Open an existing OME-Zarr image for reading.
 
         Args:
@@ -155,7 +155,7 @@ class Reader:
 
         return True
 
-    def get_validation_errors(self, strict: bool = False) -> List[str]:
+    def get_validation_errors(self, strict: bool = False) -> list[str]:
         """Return a list of validation error messages instead of raising."""
         image_schema = "strict_image" if strict else "image"
         errors = self._validator.get_validation_errors(
@@ -184,7 +184,7 @@ class Reader:
     # -- Channels ---------------------------------------------------------
 
     @property
-    def channel_names(self) -> List[str]:
+    def channel_names(self) -> list[str]:
         """Names of channels defined in the OMERO metadata, in axis order."""
         omero = self._metadata.ome.omero
         if omero is None:
@@ -216,7 +216,7 @@ class Reader:
         name: str,
         level: int = 0,
         as_type: Literal["dask", "numpy"] = "dask",
-    ) -> Union[da.Array, np.ndarray]:
+    ) -> da.Array | np.ndarray:
         """Get image data for a single channel, selected by name.
 
         Args:
@@ -242,7 +242,7 @@ class Reader:
         c_axis = self.dims.index("c")
         dataset_paths = [dataset.path for dataset in self._multiscale.datasets]
         zarr_array = self._open_zarr_level(self._root, dataset_paths, level)
-        index: List[Union[slice, int]] = [slice(None)] * zarr_array.ndim
+        index: list[slice | int] = [slice(None)] * zarr_array.ndim
         index[c_axis] = channel_index
 
         if as_type == "numpy":
@@ -254,14 +254,14 @@ class Reader:
 
     def resample(
         self,
-        array: Union[da.Array, np.ndarray],
+        array: da.Array | np.ndarray,
         from_level: int,
         to_level: int,
         *,
         kind: Literal["image", "label"] = "image",
-        method: Optional[Literal["nearest", "mean", "linear"]] = None,
-        as_type: Optional[Literal["dask", "numpy"]] = None,
-    ) -> Union[da.Array, np.ndarray]:
+        method: Literal["nearest", "mean", "linear"] | None = None,
+        as_type: Literal["dask", "numpy"] | None = None,
+    ) -> da.Array | np.ndarray:
         """Resample an array from the grid of one pyramid level to another's.
 
         Typical use is to read data at one level, process it, and bring the
@@ -327,8 +327,8 @@ class Reader:
         shape_from = self._open_zarr_level(self._root, paths, src).shape[offset:]
         shape_to = self._open_zarr_level(self._root, paths, dst).shape[offset:]
 
-        factors: List[float] = []
-        target: List[Optional[int]] = []
+        factors: list[float] = []
+        target: list[int | None] = []
         for i, name in enumerate(names):
             factors.append(t_to.scale[offset + i] / t_from.scale[offset + i])
             if name in _SPATIAL_NAMES:
@@ -364,7 +364,7 @@ class Reader:
     # -- Labels -----------------------------------------------------------
 
     @property
-    def label_names(self) -> List[str]:
+    def label_names(self) -> list[str]:
         """Names of label images attached under the `labels/` subgroup."""
         if "labels" not in self._root:
             return []
@@ -379,7 +379,7 @@ class Reader:
         name: str,
         level: int = 0,
         as_type: Literal["dask", "numpy"] = "dask",
-    ) -> Union[da.Array, np.ndarray]:
+    ) -> da.Array | np.ndarray:
         """Get a label image by name.
 
         Args:
@@ -412,12 +412,12 @@ class Reader:
     # -- Metadata accessors -------------------------------------------------
 
     @property
-    def dims(self) -> List[str]:
+    def dims(self) -> list[str]:
         """Axis names (e.g. ['t', 'c', 'z', 'y', 'x']) for the base image."""
         return [axis.name for axis in self._multiscale.axes]
 
     @property
-    def axes(self) -> List[Axis]:
+    def axes(self) -> list[Axis]:
         """Axis metadata objects (name/type/unit) for the base image."""
         return self._multiscale.axes
 
@@ -427,7 +427,7 @@ class Reader:
         return len(self._multiscale.datasets)
 
     @property
-    def level_transforms(self) -> List[LevelTransform]:
+    def level_transforms(self) -> list[LevelTransform]:
         """The coordinate transform of every pyramid level, finest first."""
         return [self.get_level_transform(i) for i in range(self.n_levels)]
 
@@ -458,7 +458,7 @@ class Reader:
         n = len(ms.axes)
         extra = ms.coordinateTransformations or []
 
-        def composed(index: int) -> Tuple[List[float], List[float]]:
+        def composed(index: int) -> tuple[list[float], list[float]]:
             return _compose(n, [*ms.datasets[index].coordinateTransformations, *extra])
 
         scale, translation = composed(level)
@@ -474,7 +474,7 @@ class Reader:
             _axis_types=tuple(a.type for a in ms.axes),
         )
 
-    def get_physical_size(self, level: int = 0) -> Dict[str, PhysicalSize]:
+    def get_physical_size(self, level: int = 0) -> dict[str, PhysicalSize]:
         """Get the physical pixel/voxel size for each spatial and time axis.
 
         See `get_level_transform` for a richer result that also has translation and the
@@ -498,14 +498,14 @@ class Reader:
             if axis.type != "channel"
         }
 
-    def get_voxel_size(self, level: int = 0) -> Dict[str, float]:
+    def get_voxel_size(self, level: int = 0) -> dict[str, float]:
         """Get the spatial ('z', 'y', 'x') pixel/voxel size at the given level.
 
         Raises:
             ValueError: If a spatial axis has no unit assigned in metadata.
         """
         sizes = self.get_physical_size(level)
-        voxel_size: Dict[str, float] = {}
+        voxel_size: dict[str, float] = {}
         for name in ("z", "y", "x"):
             if name not in sizes:
                 continue
@@ -527,7 +527,7 @@ class Reader:
         return self._open_level_array(self._root, dataset_paths, level)
 
     @staticmethod
-    def _label_dataset_paths(name: str, label_group: zarr.Group) -> List[str]:
+    def _label_dataset_paths(name: str, label_group: zarr.Group) -> list[str]:
         """The level array paths listed in a label group's own multiscales metadata."""
         try:
             datasets = attrs_of(label_group)["ome"]["multiscales"][0]["datasets"]
@@ -539,7 +539,7 @@ class Reader:
             ) from e
 
     def _open_level_array(
-        self, group: zarr.Group, dataset_paths: List[str], level: int
+        self, group: zarr.Group, dataset_paths: list[str], level: int
     ) -> da.Array:
         """Open a resolution level as a lazy dask array (see `_open_zarr_level`)."""
         return self._to_dask(self._open_zarr_level(group, dataset_paths, level))
@@ -562,7 +562,7 @@ class Reader:
 
     @staticmethod
     def _open_zarr_level(
-        group: zarr.Group, dataset_paths: List[str], level: int
+        group: zarr.Group, dataset_paths: list[str], level: int
     ) -> zarr.Array:
         """Open a resolution level as a zarr array.
 

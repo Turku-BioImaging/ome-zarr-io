@@ -4,7 +4,8 @@ import re
 import shutil
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Union
+from typing import Any
+from collections.abc import Sequence
 
 import dask.array as da
 import numpy as np
@@ -42,11 +43,11 @@ class PlateWriter:
 
     def __init__(
         self,
-        path: Union[str, Path],
+        path: str | Path,
         rows: Sequence[str],
         columns: Sequence[str],
-        name: Optional[str] = None,
-        acquisitions: Optional[List[Dict[str, Any]]] = None,
+        name: str | None = None,
+        acquisitions: list[dict[str, Any]] | None = None,
         overwrite: bool = False,
         check_consistency: bool = True,
     ):
@@ -69,7 +70,7 @@ class PlateWriter:
                 but that is almost always a mistake; pass ``False`` to allow it.
         """
         self.check_consistency = check_consistency
-        self._reference: Optional[Tuple[Tuple[str, ...], list, list]] = None
+        self._reference: tuple[tuple[str, ...], list, list] | None = None
         self.path = Path(path)
         self.rows = self._check_names(rows, "row")
         self.columns = self._check_names(columns, "column")
@@ -87,10 +88,10 @@ class PlateWriter:
             str(self.path), overwrite=self.overwrite, zarr_format=3
         )
         # (row, column) -> list of {"path": ..., "acquisition": ...} in insertion order
-        self._wells: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+        self._wells: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
     @staticmethod
-    def _check_names(names: Sequence[str], kind: str) -> List[str]:
+    def _check_names(names: Sequence[str], kind: str) -> list[str]:
         names = list(names)
         if not names:
             raise ValueError(f"at least one {kind} is required")
@@ -103,8 +104,8 @@ class PlateWriter:
 
     @staticmethod
     def _check_acquisitions(
-        acquisitions: Optional[List[Dict[str, Any]]],
-    ) -> Optional[List[Dict[str, Any]]]:
+        acquisitions: list[dict[str, Any]] | None,
+    ) -> list[dict[str, Any]] | None:
         if acquisitions is None:
             return None
         ids = []
@@ -146,12 +147,12 @@ class PlateWriter:
         self,
         row: str,
         column: str,
-        image: Union[da.Array, np.ndarray],
-        dims: List[str],
+        image: da.Array | np.ndarray,
+        dims: list[str],
         axis_units: Any,
         *,
-        field: Optional[int] = None,
-        acquisition: Optional[int] = None,
+        field: int | None = None,
+        acquisition: int | None = None,
         **writer_kwargs: Any,
     ) -> Writer:
         """Write one field of view into a well and update the plate metadata.
@@ -226,7 +227,7 @@ class PlateWriter:
         if self._reference is None:
             self._reference = self._signature(writer)
 
-        entry: Dict[str, Any] = {"path": str(field)}
+        entry: dict[str, Any] = {"path": str(field)}
         if acquisition is not None:
             entry["acquisition"] = acquisition
         images.append(entry)
@@ -239,7 +240,7 @@ class PlateWriter:
         return writer
 
     @staticmethod
-    def _signature(writer: Writer) -> Tuple[Tuple[str, ...], list, list]:
+    def _signature(writer: Writer) -> tuple[tuple[str, ...], list, list]:
         """The parts of a field that should be identical across a plate."""
         labels: list = []
         if writer._channel_specs is not None:
@@ -282,7 +283,7 @@ class PlateWriter:
                 key=lambda rc: (self.rows.index(rc[0]), self.columns.index(rc[1])),
             )
         ]
-        plate: Dict[str, Any] = {
+        plate: dict[str, Any] = {
             "rows": [{"name": r} for r in self.rows],
             "columns": [{"name": c} for c in self.columns],
             "wells": wells,
@@ -314,9 +315,9 @@ class PlateWriter:
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        exc: Optional[BaseException],
-        tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
     ) -> None:
         # Don't mask an exception from the with-body with a validation error.
         if exc_type is None:

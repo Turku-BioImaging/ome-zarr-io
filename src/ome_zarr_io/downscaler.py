@@ -1,7 +1,7 @@
 """Downscaling functionality for OME-Zarr multiscale pyramids."""
 
 import warnings
-from typing import Any, List, Literal, Optional
+from typing import Any, Literal
 
 import dask.array as da
 import numpy as np
@@ -39,7 +39,7 @@ class Downscaler:
         self,
         downscale_factor: int = 2,
         downscale_method: Literal["mean", "nearest", "gaussian"] = "mean",
-        downscale_levels: Optional[int] = None,
+        downscale_levels: int | None = None,
     ):
         """Initialize the downscaler.
 
@@ -98,7 +98,7 @@ class Downscaler:
 
         return self.downscale_levels
 
-    def create_downscaled_arrays(self, image: da.Array) -> List[da.Array]:
+    def create_downscaled_arrays(self, image: da.Array) -> list[da.Array]:
         """Create downscaled arrays for multiscale representation.
 
         Creates a list of dask arrays where level ``L`` is downscaled by
@@ -177,8 +177,8 @@ class Downscaler:
 
     def create_coordinate_transformations_for_levels(
         self,
-        coordinate_transformations: Optional[List[ScaleTransformation]],
-    ) -> List[List[ScaleTransformation]]:
+        coordinate_transformations: list[ScaleTransformation] | None,
+    ) -> list[list[ScaleTransformation]]:
         """Create coordinate transformations for each downscale level.
 
         Takes the scale transformations provided for the original image and

@@ -68,7 +68,7 @@ dev = [
     "pytest>=6.0",
     "pytest-cov",
     "black",
-    "flake8",
+    "ruff",
     "mypy",
     "types-jsonschema",
     "scipy-stubs",
@@ -98,7 +98,7 @@ ome_zarr_io = ["spec/*/schemas/*.schema"]
 
 [tool.black]
 line-length = 88
-target-version = ['py311', 'py312', 'py313', 'py314']
+target-version = ['py311']
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -135,6 +135,19 @@ exclude_lines = [
     "raise NotImplementedError",
     "if __name__ == .__main__.:",
 ]
+
+[tool.ruff]
+# The target version comes from requires-python (3.11).
+line-length = 88  # same as black, which does the formatting
+
+[tool.ruff.lint]
+# pycodestyle errors/warnings, pyflakes, and pyupgrade: UP keeps annotations in
+# the modern form (list[int], X | None) that requires-python >= 3.11 allows.
+select = ["E", "W", "F", "UP"]
+
+[tool.ruff.lint.pycodestyle]
+# Headroom for strings and docstrings black does not wrap.
+max-line-length = 100
 
 [tool.mypy]
 # No python_version: mypy checks against the interpreter it runs on. numpy's

@@ -29,8 +29,8 @@ jobs:
     - name: Check formatting with black
       run: black --check src tests
 
-    - name: Lint with flake8
-      run: flake8 src tests
+    - name: Lint with ruff
+      run: ruff check src tests
 
     - name: Type-check with mypy
       run: mypy src

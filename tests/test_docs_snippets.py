@@ -20,7 +20,7 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, NamedTuple
+from typing import NamedTuple
 
 import pytest
 
@@ -35,15 +35,15 @@ class Snippet(NamedTuple):
     code: str
 
 
-def find_pages() -> List[Path]:
+def find_pages() -> list[Path]:
     pages = [ROOT / "README.md"] + sorted((ROOT / "docs").rglob("*.md"))
     return [p for p in pages if p.exists() and "_build" not in p.parts]
 
 
-def extract_snippets(path: Path) -> List[Snippet]:
+def extract_snippets(path: Path) -> list[Snippet]:
     """The runnable fenced code blocks of a Markdown file, in document order."""
     lines = path.read_text(encoding="utf-8").split("\n")
-    snippets: List[Snippet] = []
+    snippets: list[Snippet] = []
     i = 0
     while i < len(lines):
         match = FENCE.match(lines[i])
@@ -63,7 +63,7 @@ def extract_snippets(path: Path) -> List[Snippet]:
     return snippets
 
 
-def shell_commands(code: str) -> List[List[str]]:
+def shell_commands(code: str) -> list[list[str]]:
     """The ``ome-zarr-io`` commands in a bash block, as argument lists."""
     commands = []
     for raw in code.split("\n"):
@@ -118,7 +118,7 @@ def test_extraction_handles_skip_marker_and_languages(tmp_path):
 def test_page_snippets_run(page, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     namespace = {"__name__": "__docs_snippet__"}
-    shell: List[Snippet] = []
+    shell: list[Snippet] = []
 
     for snippet in extract_snippets(page):
         if snippet.language == "bash":

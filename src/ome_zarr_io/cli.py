@@ -3,7 +3,6 @@
 import argparse
 import json
 import sys
-from typing import List, Optional
 
 from . import __version__
 from .report import validate
@@ -44,7 +43,7 @@ def _error(message: str) -> int:
     return EXIT_ERROR
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Run the command-line interface and return the process exit status."""
     parser = _build_parser()
     try:

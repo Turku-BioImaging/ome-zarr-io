@@ -28,9 +28,10 @@ make test-cov                           # tests + coverage (term-missing + html)
 # Lint / format / type-check (all three are enforced in CI)
 black src/ tests/
 black --check src/ tests/
-flake8 src/ tests/                      # config in .flake8 (max line 100, black-compatible)
+ruff check src/ tests/                  # lint; config in pyproject.toml [tool.ruff]
+ruff check --fix src/ tests/            # apply ruff's safe autofixes
 mypy src/                               # needs Python 3.12+ (numpy's stubs)
-make check                              # black --check + flake8 + mypy + pytest, as CI does
+make check                              # black --check + ruff + mypy + pytest, as CI does
 
 # Docs and CLI
 make docs                               # sphinx-build -W (warnings are errors)
@@ -50,7 +51,7 @@ Test configuration notes:
 
 CI (`.github/workflows/`):
 
-- `ci-cd.yml`: a `lint` job on Python 3.13 (`black --check`, `flake8`, `mypy`) and a `test`
+- `ci-cd.yml`: a `lint` job on Python 3.13 (`black --check`, `ruff check`, `mypy`) and a `test`
   job on Python 3.11/3.12/3.13/3.14 (`pytest --cov`, then Codecov upload). On a published
   GitHub release it also builds and publishes to PyPI (Trusted Publishing); the build needs
   both jobs to pass.
@@ -169,9 +170,19 @@ module `__getattr__` but emits a `DeprecationWarning`.
 - `Omero`/`omero_metadata` and `downscale_method="gaussian"` are deprecated but still
   supported; keep them working (with their warnings) unless a task removes them.
 
+### Code style
+
+- Annotations use the modern forms: `list[int]`, `dict[str, Any]`, `X | None`, `A | B`, and
+  `Sequence`/`Mapping`/`Callable` from `collections.abc`. Ruff's `UP` rules enforce this;
+  `ruff check --fix` converts old-style code.
+
 ## Git and GitHub conventions
 
 - Do not add AI attribution trailers to commits or PRs.
+- Keep purely mechanical changes (reformatting, autofixes) in their own commit and list its
+  hash in `.git-blame-ignore-revs`. A PR with such a commit must be merged with **"Create a
+  merge commit"**: squash and rebase merges rewrite the hash, so the entry would no longer
+  match anything on `main`.
 
 ## Definition of done
 
@@ -180,7 +191,7 @@ A task is done when:
 1. `pytest` passes in full. Warnings are errors, and README/docs code blocks are executed.
 2. New behaviour has tests. Any new or changed metadata path has a test that writes, reads
    back with `Reader` and checks `validate()` (or `ome_zarr_io.validate(...)`).
-3. `black --check src tests`, `flake8 src tests` and `mypy src` all pass (`make check` runs
+3. `black --check src tests`, `ruff check src tests` and `mypy src` all pass (`make check` runs
    these and the tests). Fix type errors properly; a new `# type: ignore` needs a specific
    error code and a reason.
 4. User-facing changes are reflected in `docs/guides/`, `docs/api/` and `README.md`, and

@@ -35,10 +35,10 @@ case "${1:-test}" in
         ;;
     "lint")
         echo "Running linting checks..."
-        if command -v flake8 &> /dev/null; then
-            run_command "flake8 src/ tests/"
+        if command -v ruff &> /dev/null; then
+            run_command "ruff check src/ tests/"
         else
-            echo "flake8 not found, skipping..."
+            echo "ruff not found, skipping..."
         fi
         if command -v mypy &> /dev/null; then
             run_command "mypy src/"
@@ -57,7 +57,7 @@ case "${1:-test}" in
     "all")
         echo "Running every check..."
         run_command "black --check src/ tests/"
-        run_command "flake8 src/ tests/"
+        run_command "ruff check src/ tests/"
         run_command "mypy src/"
         run_command "pytest tests/ --cov=src/ome_zarr_io --cov-report=term-missing"
         ;;

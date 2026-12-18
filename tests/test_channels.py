@@ -212,8 +212,8 @@ def _tamper(path, fn):
 @pytest.mark.parametrize(
     "mutate,expected",
     [
-        (lambda o: o["channels"].pop(), "'c' axis has 2"),
-        (lambda o: o["channels"].append(dict(o["channels"][0])), "'c' axis has 2"),
+        (lambda o: o["channels"].pop(), "channel axis has 2"),
+        (lambda o: o["channels"].append(dict(o["channels"][0])), "channel axis has 2"),
         (
             lambda o: o["channels"][1].update(label=o["channels"][0]["label"]),
             "duplicate",
@@ -229,6 +229,37 @@ def test_validate_flags_semantic_channel_problems(tmp_path, mutate, expected):
     report = validate(p)
     assert not report.is_valid
     assert any(expected in e.message for e in report.errors)
+
+
+def _add_omero(path, n):
+    import zarr
+
+    root = zarr.open_group(str(path), mode="r+")
+    attrs = dict(root.attrs)
+    channel = {
+        "color": "FFFFFF",
+        "window": {"min": 0, "max": 255, "start": 0, "end": 255},
+    }
+    attrs["ome"]["omero"] = {
+        "channels": [dict(channel, label=f"ch{i}") for i in range(n)]
+    }
+    root.attrs.update(attrs)
+
+
+@pytest.mark.parametrize("dims", ["yx", "zyx", "tzyx"])
+def test_one_omero_channel_without_a_channel_axis_is_valid(tmp_path, dims):
+    """The spec makes the channel axis optional: such an image has one channel (IDR idr0066)."""
+    img = np.zeros((2,) * (len(dims) - 2) + (16, 16), dtype=np.uint8)
+    p = make(tmp_path, img, dims=dims)
+    _add_omero(p, 1)
+    assert validate(p).is_valid
+
+
+def test_several_omero_channels_without_a_channel_axis_are_invalid(tmp_path):
+    p = make(tmp_path, np.zeros((2, 16, 16), dtype=np.uint8), dims="zyx")
+    _add_omero(p, 2)
+    (issue,) = validate(p).errors
+    assert "2 channels described but there is no channel axis" in issue.message
 
 
 # --- default colors (NGFF 0.5: every omero channel MUST have a color) ------

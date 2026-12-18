@@ -249,3 +249,13 @@ def test_top_level_validator_is_deprecated():
     assert "OMEZarrValidator" not in ome_zarr_io.__all__
     with pytest.warns(DeprecationWarning, match="OMEZarrValidator is deprecated"):
         assert ome_zarr_io.OMEZarrValidator is OMEZarrValidator
+
+
+def test_old_validator_module_is_deprecated(monkeypatch):
+    import importlib
+    import sys
+
+    monkeypatch.delitem(sys.modules, "ome_zarr_io.validator", raising=False)
+    with pytest.warns(DeprecationWarning, match="ome_zarr_io.validator is deprecated"):
+        module = importlib.import_module("ome_zarr_io.validator")
+    assert module.OMEZarrValidator is OMEZarrValidator

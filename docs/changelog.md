@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.15.1 (unreleased)
+
+### Fixed
+
+- `validate()` no longer rejects an image that has `omero` metadata but no channel axis. The OME-Zarr 0.5
+  spec makes the channel axis optional, so such an image has one channel, and one `omero` channel
+  describes it. More than one is still an error. The channel axis is now found by its type
+  (`"channel"`), as the spec defines it, rather than by the name `"c"`. Some IDR datasets
+  (e.g. idr0066) were affected.
+- `PlateWriter.close()` (and leaving its `with` block) now runs `ome_zarr_io.validate()` on the
+  whole plate, so it agrees with `Reader.validate()` and the CLI. It used to check only the plate
+  and well schemas.
+
+### Deprecated
+
+| Deprecated | Use instead |
+|---|---|
+| `ome_zarr_io.validator` (module; removed without a warning in 0.15.0, restored with one) | `ome_zarr_io.validate(path)`, or `Reader(path).validate()` |
+
 ## 0.15.0 (2026-12-18)
 
 This release removes APIs that were deprecated or never documented. Each has a replacement that has been available

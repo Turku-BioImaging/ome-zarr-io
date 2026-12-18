@@ -13,8 +13,8 @@ import zarr
 
 from jsonschema.exceptions import ValidationError
 
-from ._zarr_typing import attrs_of, group_at
 from ._validator import OMEZarrValidator
+from .report import validate
 from .writer import Writer
 
 _NAME_PATTERN = re.compile(r"[A-Za-z0-9]+")
@@ -294,7 +294,7 @@ class PlateWriter:
         self._root.attrs.update({"ome": {"version": "0.5", "plate": plate}})
 
     def close(self) -> None:
-        """Validate the written plate and well metadata.
+        """Validate the whole plate with `ome_zarr_io.validate`.
 
         Raises:
             ValueError: If no field was added (the plate would have no wells).
@@ -302,11 +302,7 @@ class PlateWriter:
         """
         if not self._wells:
             raise ValueError("plate has no fields; call add_field at least once")
-        validator = OMEZarrValidator()
-        validator.validate_plate_metadata(attrs_of(self._root))
-        for row, column in self._wells:
-            well_group = group_at(group_at(self._root, row), column)
-            validator.validate_well_metadata(attrs_of(well_group))
+        validate(self.path).raise_if_invalid()
 
     def __enter__(self) -> "PlateWriter":
         return self

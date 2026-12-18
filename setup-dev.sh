@@ -33,5 +33,8 @@ pip install -e ".[dev]"
 echo "Installing pre-commit hooks..."
 pre-commit install
 
+# Skip pure formatting commits in local `git blame` (GitHub does this already)
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+
 echo "Development environment setup complete!"
 echo "To activate the environment, run: source venv/bin/activate"

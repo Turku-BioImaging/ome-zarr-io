@@ -9,9 +9,16 @@ repos:
       - id: check-merge-conflict
       - id: debug-statements
 
-  # - repo: https://github.com/pre-commit/mirrors-mypy
-  #   rev: v1.5.1
-  #   hooks:
-  #     - id: mypy
-  #       additional_dependencies: [types-all]
-  #       args: [--strict]
+  # Same checks and versions as the CI lint job, limited to the same paths.
+  # mypy is not run here: it needs the full environment, so use `make check`.
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 26.5.1
+    hooks:
+      - id: black
+        files: ^(src|tests)/
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.4.1
+    hooks:
+      - id: flake8
+        files: ^(src|tests)/

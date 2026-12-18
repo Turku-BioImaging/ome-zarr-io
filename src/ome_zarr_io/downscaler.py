@@ -38,7 +38,7 @@ class Downscaler:
     def __init__(
         self,
         downscale_factor: int = 2,
-        downscale_method: Literal["mean", "nearest", "gaussian"] = "mean",
+        downscale_method: Literal["mean", "nearest"] = "mean",
         downscale_levels: int | None = None,
     ):
         """Initialize the downscaler.
@@ -48,19 +48,15 @@ class Downscaler:
                 relative to the previous one (default: 2).
             downscale_method: "mean" (block average, i.e. a box filter followed by
                 subsampling; for intensity images) or
-                "nearest" (for label images). "gaussian" is a deprecated alias for "mean".
+                "nearest" (for label images).
             downscale_levels: Number of downscale levels to create. If None, no downscaling.
         """
         self.downscale_factor = _validate_downscale_factor(downscale_factor)
 
-        if downscale_method == "gaussian":
-            warnings.warn(
-                'downscale_method="gaussian" is deprecated; use "mean" instead.',
-                DeprecationWarning,
-                # Downscaler is created by Writer; point at the user's Writer call.
-                stacklevel=3,
+        if downscale_method not in ("mean", "nearest"):
+            raise ValueError(
+                f"downscale_method must be 'mean' or 'nearest', got {downscale_method!r}"
             )
-            downscale_method = "mean"
         self.downscale_method = downscale_method
         self.downscale_levels = downscale_levels
 

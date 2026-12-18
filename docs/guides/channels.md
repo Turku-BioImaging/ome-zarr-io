@@ -30,12 +30,10 @@ entry per channel. Per-channel keys:
 Each window's `min`/`max` are the data's min/max; with `"auto"`, `start`/`end` follow Fiji's auto-contrast
 (`"minmax"` uses the full range). Automatic colors avoid the hues of the colors you set, and are reproducible:
 the same `color_seed` gives the same colors (`color_seed=...` changes the palette).
-`ome_zarr_io.random_colors(n, seed=0)` exposes the same generator. `colors="random"` is still accepted but no
-longer needed.
+`ome_zarr_io.random_colors(n, seed=0)` exposes the same generator.
 
-`Omero(...)` objects, `omero_metadata=`, and the top-level `Channel`/`Window`/`Omero` exports are deprecated or
-removed from `ome_zarr_io`. Passing `omero_metadata=` (or an `Omero` in `channels=`) emits a `DeprecationWarning`;
-use `channels=` instead. `Channel`, `Window` and `Omero` remain importable from `ome_zarr_io.schema_models`.
+Before 0.15.0, channels could also be described with `Omero(...)` objects or `omero_metadata=`. Those were removed;
+see the [changelog](../changelog.md) for how to migrate.
 
 ## Adding channels to an existing image
 

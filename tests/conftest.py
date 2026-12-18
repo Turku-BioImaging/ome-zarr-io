@@ -48,7 +48,6 @@ def sample_image():
 def valid_fileset(tmp_path):
     """A small valid OME-Zarr fileset with two OMERO channels and one label image."""
     from ome_zarr_io import Writer
-    from ome_zarr_io.schema_models import Channel, Omero, Window
 
     path = tmp_path / "valid.ome.zarr"
     writer = Writer(
@@ -58,12 +57,10 @@ def valid_fileset(tmp_path):
         axis_units={"y": "micrometer", "x": "micrometer"},
         scale_transformations={"y": 0.5, "x": 0.5},
         downscale_levels=1,
-        omero_metadata=Omero(
-            channels=[
-                Channel(label="DAPI", color="0000FF", window=Window(0, 0, 255, 255)),
-                Channel(label="GFP", color="00FF00"),
-            ]
-        ),
+        channels={
+            "DAPI": {"color": "0000FF", "window": (0, 255)},
+            "GFP": {"color": "00FF00", "window": "minmax"},
+        },
     )
     writer.write()
     writer.add_labels(

@@ -39,8 +39,6 @@ def written_image_path(tmp_path, channel_image, label_array):
     """Write a small OME-Zarr fileset with channels and a label, return its path."""
     path = tmp_path / "test.zarr"
 
-    omero_metadata = Omero(channels=[Channel(label="DAPI"), Channel(label="GFP")])
-
     writer = Writer(
         path=path,
         image=channel_image,
@@ -49,7 +47,7 @@ def written_image_path(tmp_path, channel_image, label_array):
         scale_transformations={"y": 0.5, "x": 0.5},
         downscale_levels=1,
         downscale_factor=2.0,
-        omero_metadata=omero_metadata,
+        channels=["DAPI", "GFP"],
         overwrite=True,
     )
     writer.write()
@@ -150,14 +148,12 @@ class TestChannels:
         """A preceding unlabeled channel must not shift later channels' indices."""
         path = tmp_path / "mixed_labels.zarr"
         image = np.random.randint(0, 255, size=(2, 50, 50), dtype=np.uint8)
-        omero_metadata = Omero(channels=[Channel(label=None), Channel(label="GFP")])
-
         writer = Writer(
             path=path,
             image=image,
             dims=["c", "y", "x"],
             axis_units={"y": "micrometer", "x": "micrometer"},
-            omero_metadata=omero_metadata,
+            channels=[{}, "GFP"],  # the first channel has no label
             overwrite=True,
         )
         writer.write()

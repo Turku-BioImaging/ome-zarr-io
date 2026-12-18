@@ -54,4 +54,5 @@ guides/cli
 :maxdepth: 1
 
 api/index
+changelog
 ```

@@ -167,15 +167,13 @@ def _check_explicit_window(spec: ChannelSpec, index: int) -> None:
         )
 
 
-def parse_channels(
-    spec: dict[str, Any] | Sequence[Any] | Omero,
-    colors: str | None = None,
-) -> list[ChannelSpec] | Omero:
-    """Normalize the accepted ``channels=`` forms; an ``Omero`` object passes through."""
-    if colors not in (None, "random"):
-        raise ValueError(f"colors must be None or 'random', got {colors!r}")
+def parse_channels(spec: dict[str, Any] | Sequence[Any]) -> list[ChannelSpec]:
+    """Normalize the accepted ``channels=`` forms: a dict keyed by label, or a list."""
     if isinstance(spec, Omero):
-        return spec
+        raise TypeError(
+            "Omero objects are no longer accepted; describe channels with a dict "
+            "or list, e.g. channels={'DAPI': {'color': '0000FF'}}"
+        )
 
     if isinstance(spec, dict):
         specs = _specs_from_mapping(spec)
@@ -188,7 +186,7 @@ def parse_channels(
     for index, channel in enumerate(specs):
         _check_explicit_window(channel, index)
         # NGFF 0.5: every omero channel MUST have a color, so a channel without
-        # one always gets an automatic color (colors="random" is now the default).
+        # one always gets an automatic color.
         if channel.color is None:
             channel.auto_color = True
     return specs
@@ -294,50 +292,3 @@ def resolve_channels(
 
 def any_needs_stats(specs: list[ChannelSpec]) -> bool:
     return any(_needs_stats(s) for s in specs)
-
-
-def omero_needs_stats(omero: Omero) -> bool:
-    """True if an ``Omero`` object has a channel without a window."""
-    return any(c.window is None for c in omero.channels)
-
-
-def complete_omero(
-    omero: Omero,
-    level0: np.ndarray | None,
-    c_axis: int | None,
-    color_seed: int = 0,
-) -> Omero:
-    """Return a copy of ``omero`` in which every channel has a color and a window.
-
-    NGFF 0.5 requires both for every channel. A missing color is filled with an
-    automatic one (avoiding the colors already set) and a missing window with the
-    channel's full data range. Given colors are normalized to ``RRGGBB``.
-    """
-    channels = omero.channels
-    fixed = [normalize_color(c.color) for c in channels if c.color]
-    pool = (
-        random_colors(len(channels), color_seed, avoid=fixed)
-        if any(not c.color for c in channels)
-        else []
-    )
-    completed = []
-    for i, c in enumerate(channels):
-        window = c.window
-        if window is None:
-            if level0 is None:
-                raise ValueError("image data is required to compute channel windows")
-            values = level0
-            if c_axis is not None and i < level0.shape[c_axis]:
-                values = np.take(level0, i, axis=c_axis)
-            where = f"channel {c.label if c.label is not None else i}"
-            window = _resolve_window(ChannelSpec(window="minmax"), values, where)
-        completed.append(
-            Channel(
-                window=window,
-                label=c.label,
-                family=c.family,
-                color=normalize_color(c.color) if c.color else pool[i],
-                active=c.active,
-            )
-        )
-    return Omero(channels=completed)

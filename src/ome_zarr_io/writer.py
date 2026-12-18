@@ -14,9 +14,7 @@ from zarr.core.array import CompressorsLike
 from .channels import (
     ChannelSpec,
     any_needs_stats,
-    complete_omero,
     normalize_color,
-    omero_needs_stats,
     parse_channels,
     random_colors,
     resolve_channels,
@@ -29,7 +27,6 @@ from .schema_models import (
     Dataset,
     Multiscale,
     OMEMetadata,
-    Omero,
     OMEZarrImageMetadata,
     ScaleTransformation,
     TranslationTransformation,
@@ -50,14 +47,12 @@ class Writer:
         image: da.Array | np.ndarray,
         dims: list[str],
         axis_units: list[Axis] | dict[str, Any],
-        downscale_method: Literal["mean", "nearest", "gaussian"] = "mean",
+        downscale_method: Literal["mean", "nearest"] = "mean",
         scale_transformations: dict[str, Any] | None = None,
         downscale_levels: int | None = None,
         downscale_factor: int = 2,
         overwrite: bool = False,
-        omero_metadata: Omero | None = None,
-        channels: dict[str, Any] | list[Any] | Omero | None = None,
-        colors: Literal["random"] | None = None,
+        channels: dict[str, Any] | list[Any] | None = None,
         color_seed: int = 0,
         name: str | None = None,
     ):
@@ -77,7 +72,6 @@ class Writer:
                 averages each block of pixels (a box filter followed by subsampling, also
                 called area downsampling) and is intended for intensity images. "nearest"
                 takes one pixel per block and should be used for label images.
-                "gaussian" is a deprecated alias for "mean".
             scale_transformations: Optional dictionary specifying scale values for dimensions.
                 Examples:
 
@@ -91,14 +85,9 @@ class Writer:
             downscale_factor: Integer factor (>= 2) by which each level is downscaled relative
                 to the previous one (default: 2).
             overwrite: Whether to overwrite existing files.
-            omero_metadata: Deprecated; use ``channels`` instead.
-                Optional OMERO metadata for channel display configuration.
-                Must be an Omero object containing channel information for image visualization.
-                A channel without a color or window gets an automatic color or the
-                full data range, because the spec requires both.
-            channels: Plain-Python channel description, an alternative to ``omero_metadata``.
+            channels: Channel display metadata (written as ``omero``).
                 A dict keyed by label (``{"DAPI": {"color": "0000FF", "window": (0, 4095)}}``),
-                a list of labels, a list of dicts, or an Omero object. Per-channel keys:
+                a list of labels, or a list of dicts. Per-channel keys:
                 ``color`` (hex without "#", or "random"), ``window`` ("auto" (default),
                 "minmax", (start, end), a Window, or None, which is written as the
                 full data range like "minmax"), ``family`` and ``active``.
@@ -106,8 +95,6 @@ class Writer:
                 auto-contrast. Requires a "c" axis with one entry per channel.
                 A channel without a ``color`` gets a distinct automatic one, because
                 the spec requires every channel to have a color.
-            colors: Kept for compatibility. Channels without a color always get an
-                automatic one now, so "random" has no further effect.
             color_seed: Changes the automatic palette; the same seed gives the same colors.
             name: Name stored in the multiscale metadata. Defaults to the file name
                 of ``path`` without its extension.
@@ -138,23 +125,10 @@ class Writer:
             downscale_levels=downscale_levels,
         )
 
-        # Store OMERO metadata
-        self.omero_metadata = omero_metadata
-        if omero_metadata is not None:
-            self._warn_omero_deprecated("omero_metadata")
         self._channel_specs: list[ChannelSpec] | None = None
         self.color_seed = color_seed
         if channels is not None:
-            if omero_metadata is not None:
-                raise ValueError("pass either channels or omero_metadata, not both")
-            self._init_channels(channels, colors)
-        elif colors is not None:
-            raise ValueError("colors requires channels")
-        if self.omero_metadata is not None:
-            # Reject invalid colors now, before any pixel data is written.
-            for channel in self.omero_metadata.channels:
-                if channel.color:
-                    normalize_color(channel.color)
+            self._init_channels(channels)
 
     @classmethod
     def from_existing(cls, path: str | Path, **unexpected: Any) -> "Writer":
@@ -333,30 +307,16 @@ class Writer:
                 )
         return scales[0], factor
 
-    @staticmethod
-    def _warn_omero_deprecated(what: str) -> None:
-        warnings.warn(
-            f"{what} is deprecated; describe channels with a dict or list via "
-            "channels=... instead.",
-            DeprecationWarning,
-            stacklevel=3,
-        )
-
-    def _init_channels(self, channels: Any, colors: str | None) -> None:
+    def _init_channels(self, channels: Any) -> None:
         if "c" not in self.dims:
             raise ValueError("channels requires a 'c' axis in dims")
-        parsed = parse_channels(channels, colors)
+        parsed = parse_channels(channels)
         n_axis = self.image.shape[self.dims.index("c")]
-        n = len(parsed.channels) if isinstance(parsed, Omero) else len(parsed)
-        if n != n_axis:
+        if len(parsed) != n_axis:
             raise ValueError(
-                f"{n} channels given but the 'c' axis has {n_axis} entries"
+                f"{len(parsed)} channels given but the 'c' axis has {n_axis} entries"
             )
-        if isinstance(parsed, Omero):
-            self._warn_omero_deprecated("an Omero object in channels")
-            self.omero_metadata = parsed
-        else:
-            self._channel_specs = parsed
+        self._channel_specs = parsed
 
     @property
     def downscale_levels(self) -> int | None:
@@ -722,8 +682,7 @@ class Writer:
         properties: list[dict[str, Any]] | None = None,
         source_image: str = "../../",
         overwrite: bool = False,
-        downscale_method: Literal["mean", "nearest", "gaussian"] | None = "nearest",
-        downscale_levels: int | None = None,
+        downscale_method: Literal["mean", "nearest"] | None = "nearest",
         downscale_factor: int | None = None,
         chunks: int | tuple | str | None = None,
         shards: int | tuple | None = None,
@@ -753,9 +712,6 @@ class Writer:
             source_image: Relative path from the label image group to the source image group.
             overwrite: If True, overwrite an existing label image with the same name.
             downscale_method: Label images should typically use nearest-neighbor downsampling.
-            downscale_levels: Deprecated. The label always gets the same number of
-                levels as the image on disk, as the spec requires. Passing the
-                image's own value emits a DeprecationWarning; any other value raises.
             downscale_factor: Optional override for the label downscaling factor. It
                 must still allow as many levels as the image has.
             chunks: Chunk specification for label arrays.
@@ -839,20 +795,6 @@ class Writer:
         # than from this Writer's settings (which may not match it).
         image_levels = self._image_level_count(root_group)
         label_downscale_levels = image_levels - 1
-        if downscale_levels is not None:
-            if max(0, downscale_levels) != label_downscale_levels:
-                raise ValueError(
-                    f"downscale_levels={downscale_levels} would give the label "
-                    f"{max(0, downscale_levels) + 1} levels, but the image at "
-                    f"'{self.path}' has {image_levels}. A label must have the same "
-                    "number of levels as its image; omit downscale_levels."
-                )
-            warnings.warn(
-                "downscale_levels is deprecated in add_labels; the label always gets "
-                "the same number of levels as the image on disk.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
 
         scaler = Downscaler(
             downscale_factor=(
@@ -982,9 +924,9 @@ class Writer:
                 (all channels of a zarr array share one dtype). Its ``c`` size is
                 the number of new channels.
             channels: One entry per new channel, in any form ``Writer(channels=...)``
-                accepts except an ``Omero`` object: a list of labels, a list of dicts
-                or a dict keyed by label. Per channel: ``label``, ``color``,
-                ``window``, ``family`` and ``active``; ``active=False`` hides the
+                accepts: a list of labels, a list of dicts or a dict keyed by label.
+                Per channel: ``label``, ``color``, ``window``, ``family`` and
+                ``active``; ``active=False`` hides the
                 channel by default in viewers. Labels must differ from those already
                 in the image. A missing color gets an automatic one that avoids the
                 image's existing colors.
@@ -1052,8 +994,6 @@ class Writer:
             )
 
         parsed = parse_channels(channels)
-        if isinstance(parsed, Omero):
-            raise ValueError("pass channels as labels or dicts, not an Omero object")
         if len(parsed) != n_new:
             raise ValueError(
                 f"{len(parsed)} channels given but array has {n_new} on its 'c' axis"
@@ -1243,13 +1183,10 @@ class Writer:
             zarr_array = root_group.create_array(**zarr_kwargs)
             data = np.asarray(array)
             zarr_array[:] = data  # type: ignore
-            if level == 0 and (
-                (self._channel_specs and any_needs_stats(self._channel_specs))
-                or (
-                    self._channel_specs is None
-                    and self.omero_metadata is not None
-                    and omero_needs_stats(self.omero_metadata)
-                )
+            if (
+                level == 0
+                and self._channel_specs
+                and any_needs_stats(self._channel_specs)
             ):
                 level0 = data
 
@@ -1273,18 +1210,11 @@ class Writer:
             name=self.name if self.name is not None else self.path.stem,
         )
 
-        omero = self.omero_metadata
+        omero = None
         if self._channel_specs is not None:
+            # NGFF 0.5: every channel MUST have a color and a window.
             omero = resolve_channels(
                 self._channel_specs, level0, self.dims.index("c"), self.color_seed
-            )
-        elif omero is not None:
-            # NGFF 0.5: every channel MUST have a color and a window.
-            omero = complete_omero(
-                omero,
-                level0,
-                self.dims.index("c") if "c" in self.dims else None,
-                self.color_seed,
             )
 
         # Create OME metadata

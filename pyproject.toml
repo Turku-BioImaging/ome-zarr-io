@@ -116,8 +116,6 @@ markers = [
 # Any warning fails a test; expect intended ones with pytest.warns.
 filterwarnings = [
     "error",
-    # tests still cover the deprecated Omero / omero_metadata path
-    "ignore:.*is deprecated; describe channels:DeprecationWarning",
     "ignore::DeprecationWarning:jsonschema.*",
 ]
 

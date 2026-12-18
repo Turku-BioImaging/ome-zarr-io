@@ -143,9 +143,7 @@ class TestDimensionNames:
 
     def test_fields_and_labels_have_dimension_names(self, plate_path):
         with PlateWriter(plate_path, rows=["A"], columns=["1"]) as plate:
-            writer = plate.add_field(
-                "A", "1", image(), DIMS, UNITS, downscale_levels=2
-            )
+            writer = plate.add_field("A", "1", image(), DIMS, UNITS, downscale_levels=2)
             writer.add_labels("cells", np.ones((1, 32, 32), dtype=np.uint16))
 
         arrays = [
@@ -277,7 +275,11 @@ class TestEmptyRowsAndColumns:
     def test_report_describes_the_full_layout(self, sparse_plate):
         report = validate(sparse_plate)
         assert report.is_valid
-        assert report.details == {"layout": "8 rows x 12 columns", "wells": 2, "fields": 1}
+        assert report.details == {
+            "layout": "8 rows x 12 columns",
+            "wells": 2,
+            "fields": 1,
+        }
 
     def test_only_written_wells_have_well_metadata(self, sparse_plate):
         assert attrs(sparse_plate / "C" / "5")["well"]["images"] == [{"path": "0"}]
@@ -389,9 +391,7 @@ class TestArgumentErrors:
         plate.close()
         assert validate(plate_path).is_valid
 
-    def test_acquisition_optional_with_a_single_declared_acquisition(
-        self, plate_path
-    ):
+    def test_acquisition_optional_with_a_single_declared_acquisition(self, plate_path):
         with PlateWriter(
             plate_path, rows=["A"], columns=["1"], acquisitions=[{"id": 0}]
         ) as plate:

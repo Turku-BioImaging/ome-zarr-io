@@ -60,9 +60,7 @@ def valid_fileset(tmp_path):
         downscale_levels=1,
         omero_metadata=Omero(
             channels=[
-                Channel(
-                    label="DAPI", color="0000FF", window=Window(0, 0, 255, 255)
-                ),
+                Channel(label="DAPI", color="0000FF", window=Window(0, 0, 255, 255)),
                 Channel(label="GFP", color="00FF00"),
             ]
         ),

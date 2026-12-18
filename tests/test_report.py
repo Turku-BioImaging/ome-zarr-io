@@ -436,7 +436,9 @@ class TestPlateIsValidatedAllTheWayDown:
         assert found(validate(plate), "plate", "duplicate well path 'A/1'")
 
     def test_duplicate_acquisition_id(self, plate):
-        edit_ome(plate, lambda o: o["plate"]["acquisitions"].append({"id": 0, "name": "x"}))
+        edit_ome(
+            plate, lambda o: o["plate"]["acquisitions"].append({"id": 0, "name": "x"})
+        )
         assert found(validate(plate), "plate", "duplicate acquisition id 0")
 
     def test_duplicate_row_name(self, plate):
@@ -485,12 +487,16 @@ class TestPlateIsValidatedAllTheWayDown:
             plate / "A" / "1", lambda o: o["well"]["images"][0].update(acquisition=9)
         )
         report = validate(plate)
-        assert found(report, "A/1", "acquisition 9 is not defined in the plate metadata")
+        assert found(
+            report, "A/1", "acquisition 9 is not defined in the plate metadata"
+        )
 
     def test_field_acquisition_missing_with_several_acquisitions(self, plate):
         edit_ome(plate / "B" / "2", lambda o: o["well"]["images"][0].pop("acquisition"))
         report = validate(plate)
-        assert found(report, "B/2", "'acquisition' is required because the plate defines")
+        assert found(
+            report, "B/2", "'acquisition' is required because the plate defines"
+        )
 
     def test_field_acquisition_optional_with_one_acquisition(self, plate):
         edit_ome(plate, lambda o: o["plate"].update(acquisitions=[{"id": 0}]))
@@ -503,7 +509,9 @@ class TestPlateIsValidatedAllTheWayDown:
     def test_acquisition_given_without_plate_acquisitions(self, plate):
         edit_ome(plate, lambda o: o["plate"].pop("acquisitions"))
         report = validate(plate)
-        assert found(report, "A/1", "acquisition 0 is not defined in the plate metadata")
+        assert found(
+            report, "A/1", "acquisition 0 is not defined in the plate metadata"
+        )
 
     # -- fields --------------------------------------------------------------
     def test_invalid_field_metadata(self, plate):
@@ -534,10 +542,14 @@ class TestPlateIsValidatedAllTheWayDown:
             lambda o: o.pop("image-label"),
         )
         report = validate(plate)
-        assert found(report, "A/1/0/labels/cells", "'image-label' is a required property")
+        assert found(
+            report, "A/1/0/labels/cells", "'image-label' is a required property"
+        )
 
     def test_field_label_listed_but_missing(self, plate):
-        edit_ome(plate / "A" / "1" / "0" / "labels", lambda o: o["labels"].append("ghost"))
+        edit_ome(
+            plate / "A" / "1" / "0" / "labels", lambda o: o["labels"].append("ghost")
+        )
         assert found(validate(plate), "A/1/0/labels", "label 'ghost' is listed")
 
     # -- version consistency -------------------------------------------------
@@ -550,7 +562,9 @@ class TestPlateIsValidatedAllTheWayDown:
     # -- reporting -----------------------------------------------------------
     def test_every_problem_is_reported(self, plate):
         edit_ome(plate, lambda o: o["plate"]["wells"][0].update(rowIndex=1))
-        edit_ome(plate / "B" / "2", lambda o: o["well"]["images"][0].update(acquisition=9))
+        edit_ome(
+            plate / "B" / "2", lambda o: o["well"]["images"][0].update(acquisition=9)
+        )
         edit_ome(plate / "A" / "1" / "0", lambda o: o["multiscales"][0].pop("axes"))
         locations = {i.location for i in validate(plate).errors}
         assert {"plate", "B/2", "A/1/0"} <= locations
@@ -593,7 +607,16 @@ class TestWellIsValidatedWithItsFields:
 
 
 # --- labels: integer dtype and level count (NGFF 0.5 MUSTs) ---------------
-INTEGER_DTYPES = ["uint8", "int8", "uint16", "int16", "uint32", "int32", "uint64", "int64"]
+INTEGER_DTYPES = [
+    "uint8",
+    "int8",
+    "uint16",
+    "int16",
+    "uint32",
+    "int32",
+    "uint64",
+    "int64",
+]
 
 
 @pytest.fixture
@@ -638,7 +661,8 @@ class TestLabelLevelCount:
 
     def test_label_with_fewer_levels(self, labelled):
         edit_ome(
-            labelled / "labels" / "mask", lambda o: o["multiscales"][0]["datasets"].pop()
+            labelled / "labels" / "mask",
+            lambda o: o["multiscales"][0]["datasets"].pop(),
         )
         report = validate(labelled)
         assert not report
@@ -650,25 +674,28 @@ class TestLabelLevelCount:
     def test_label_with_more_levels(self, labelled):
         edit_ome(labelled, lambda o: o["multiscales"][0]["datasets"].pop())
         report = validate(labelled)
-        assert found(report, "labels/mask", "label has 3 scale levels but its image has 2")
+        assert found(
+            report, "labels/mask", "label has 3 scale levels but its image has 2"
+        )
 
     def test_only_the_mismatched_label_is_reported(self, labelled):
-        writer = Writer(
-            labelled, np.zeros((32, 32), dtype=np.uint8), ["y", "x"], UNITS
-        )
+        writer = Writer(labelled, np.zeros((32, 32), dtype=np.uint8), ["y", "x"], UNITS)
         writer.add_labels("good", np.ones((32, 32), dtype=np.uint8))
         edit_ome(
-            labelled / "labels" / "mask", lambda o: o["multiscales"][0]["datasets"].pop()
+            labelled / "labels" / "mask",
+            lambda o: o["multiscales"][0]["datasets"].pop(),
         )
         assert {i.location for i in validate(labelled).errors} == {"labels/mask"}
 
     def test_reported_in_text_and_raise(self, labelled):
         edit_ome(
-            labelled / "labels" / "mask", lambda o: o["multiscales"][0]["datasets"].pop()
+            labelled / "labels" / "mask",
+            lambda o: o["multiscales"][0]["datasets"].pop(),
         )
         report = validate(labelled)
-        assert "labels/mask: ome.multiscales.0.datasets: label has 2 scale levels" in str(
-            report
+        assert (
+            "labels/mask: ome.multiscales.0.datasets: label has 2 scale levels"
+            in str(report)
         )
         with pytest.raises(ValidationError, match="label has 2 scale levels"):
             report.raise_if_invalid()

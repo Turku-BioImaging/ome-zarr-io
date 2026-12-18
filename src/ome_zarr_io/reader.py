@@ -188,7 +188,9 @@ class Reader:
         omero = self._metadata.ome.omero
         if omero is None:
             return []
-        return [channel.label for channel in omero.channels if channel.label is not None]
+        return [
+            channel.label for channel in omero.channels if channel.label is not None
+        ]
 
     def _channel_index(self, name: str) -> int:
         """Resolve a channel name to its position on the 'c' axis.
@@ -338,8 +340,10 @@ class Reader:
             else:
                 target.append(None)
 
-        if method == "mean" and any(f < 1 for f in factors) or (
-            method == "linear" and any(f > 1 for f in factors)
+        if (
+            method == "mean"
+            and any(f < 1 for f in factors)
+            or (method == "linear" and any(f > 1 for f in factors))
         ):
             raise ValueError(
                 f"method={method!r} does not apply to this direction: 'mean' is for "

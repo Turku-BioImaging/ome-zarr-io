@@ -244,7 +244,9 @@ class PlateWriter:
             labels = [c.label for c in writer._channel_specs]
         elif writer.omero_metadata is not None:
             labels = [c.label for c in writer.omero_metadata.channels]
-        n_channels = writer.image.shape[writer.dims.index("c")] if "c" in writer.dims else 0
+        n_channels = (
+            writer.image.shape[writer.dims.index("c")] if "c" in writer.dims else 0
+        )
         return tuple(writer.dims), list(writer.axes), [n_channels, labels]
 
     def _check_consistent(self, writer: Writer, where: str) -> None:
@@ -258,9 +260,7 @@ class PlateWriter:
         elif axes != ref_axes:
             problems.append(f"axes {axes} != {ref_axes}")
         if channels != ref_channels:
-            problems.append(
-                f"channels (count, labels) {channels} != {ref_channels}"
-            )
+            problems.append(f"channels (count, labels) {channels} != {ref_channels}")
         if problems:
             raise ValueError(
                 f"field {where} is inconsistent with the first field of the plate: "

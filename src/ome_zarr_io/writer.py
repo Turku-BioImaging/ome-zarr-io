@@ -782,7 +782,7 @@ class Writer:
         # int32, uint64, int64. Checked before anything is written.
         if array.dtype.kind not in "iu":
             hint = (
-                ' Boolean masks are not accepted: convert explicitly with '
+                " Boolean masks are not accepted: convert explicitly with "
                 'array.astype("uint8") and try again.'
                 if array.dtype.kind == "b"
                 else ""
@@ -1049,7 +1049,9 @@ class Writer:
             )
         old_labels = {c.get("label") for c in existing if isinstance(c, dict)}
         clashes = sorted(
-            str(s.label) for s in parsed if s.label is not None and s.label in old_labels
+            str(s.label)
+            for s in parsed
+            if s.label is not None and s.label in old_labels
         )
         if clashes:
             raise ValueError(f"channel labels already in the image: {clashes}")
@@ -1085,7 +1087,11 @@ class Writer:
                 )
             targets.append(target)
 
-        new = da.from_array(array, chunks="auto") if isinstance(array, np.ndarray) else array
+        new = (
+            da.from_array(array, chunks="auto")
+            if isinstance(array, np.ndarray)
+            else array
+        )
         scaler = Downscaler(
             downscale_factor=self.downscale_factor,
             downscale_method=downscale_method,
@@ -1106,8 +1112,7 @@ class Writer:
         try:
             for level, (target, data) in enumerate(zip(targets, levels)):
                 if tuple(data.shape) != tuple(
-                    n_new if a == c_axis else d
-                    for a, d in enumerate(target.shape)
+                    n_new if a == c_axis else d for a, d in enumerate(target.shape)
                 ):
                     raise ValueError(
                         f"New channels at level {level} have shape {data.shape}, "

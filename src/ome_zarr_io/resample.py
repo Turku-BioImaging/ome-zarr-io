@@ -17,9 +17,15 @@ def _fit(array: da.Array, target: Sequence[Optional[int]]) -> da.Array:
     """
     out = array
     out = out[
-        tuple(slice(0, min(n, t)) if t is not None else slice(None) for n, t in zip(out.shape, target))
+        tuple(
+            slice(0, min(n, t)) if t is not None else slice(None)
+            for n, t in zip(out.shape, target)
+        )
     ]
-    pad = [(0, t - n) if t is not None and t > n else (0, 0) for n, t in zip(out.shape, target)]
+    pad = [
+        (0, t - n) if t is not None and t > n else (0, 0)
+        for n, t in zip(out.shape, target)
+    ]
     if any(p[1] for p in pad):
         out = da.pad(out, pad, mode="edge")
     return out
@@ -57,9 +63,7 @@ def _upscale(array: da.Array, factors: Sequence[int], method: str) -> da.Array:
     depth = {axis: 1 for axis in axes}
     zoom = tuple(float(f) for f in factors)
     halo = da.overlap.overlap(array, depth=depth, boundary="nearest")
-    chunks = tuple(
-        tuple(c * f for c in cs) for cs, f in zip(halo.chunks, factors)
-    )
+    chunks = tuple(tuple(c * f for c in cs) for cs, f in zip(halo.chunks, factors))
     zoomed = halo.map_blocks(
         lambda block: ndimage.zoom(
             block, zoom, order=1, mode="nearest", grid_mode=True

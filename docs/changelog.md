@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (unreleased)
+## 0.15.0 (2026-12-18)
 
 This release removes APIs that were deprecated or never documented. Each has a replacement that has been available
 since 0.14.0 or earlier.
@@ -21,7 +21,22 @@ since 0.14.0 or earlier.
 
 ### Changed
 
+- **One validation answer.** `Reader.validate()` now runs exactly the checks of `ome_zarr_io.validate()`: the schemas
+  plus the checks that need the data on disk (array dimensions, level counts, scale values, label dtypes, ...).
+  Before, it checked the schemas only, so some invalid images passed. It still raises
+  `jsonschema.exceptions.ValidationError` if the image is invalid, now listing every issue, and returns the
+  `FilesetReport` (truthy) instead of `True` when it is valid.
 - An unknown `downscale_method` now raises `ValueError`. It used to fall back to `"mean"` silently.
+
+### Deprecated
+
+These still work but emit a `DeprecationWarning`, and will be removed in a later release.
+
+| Deprecated | Use instead |
+|---|---|
+| `Reader.get_validation_errors()` | `ome_zarr_io.validate(path).errors` (messages are now `ValidationIssue` strings) |
+| `Reader.report()` | `ome_zarr_io.validate(path)` |
+| `ome_zarr_io.OMEZarrValidator` | `ome_zarr_io.validate(path)`, or `Reader(path).validate()`. The schema validator is internal |
 
 ### Migrating from `Omero` objects
 

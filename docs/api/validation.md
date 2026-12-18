@@ -40,12 +40,3 @@ These classes describe parts of a {py:class}`~ome_zarr_io.FilesetReport`.
    :members:
    :undoc-members:
 ```
-
-## Schema validator
-
-The lower-level validator that {py:func}`~ome_zarr_io.validate` is built on.
-
-```{eval-rst}
-.. autoclass:: ome_zarr_io.OMEZarrValidator
-   :members:
-```

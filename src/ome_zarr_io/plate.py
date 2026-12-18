@@ -14,7 +14,7 @@ import zarr
 from jsonschema.exceptions import ValidationError
 
 from ._zarr_typing import attrs_of, group_at
-from .validator import OMEZarrValidator
+from ._validator import OMEZarrValidator
 from .writer import Writer
 
 _NAME_PATTERN = re.compile(r"[A-Za-z0-9]+")

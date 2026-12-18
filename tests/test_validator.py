@@ -11,6 +11,7 @@ from invalid_cases import (
     SEMANTIC_LABEL_CASES,
     read_attrs,
 )
+from axes_helpers import make_axes
 from ome_zarr_io.validator import OMEZarrValidator
 from ome_zarr_io.schema_models import (
     OMEZarrImageMetadata,
@@ -18,7 +19,6 @@ from ome_zarr_io.schema_models import (
     Multiscale,
     Dataset,
     ScaleTransformation,
-    create_2d_axes,
 )
 
 
@@ -31,7 +31,7 @@ def validator():
 @pytest.fixture
 def valid_image_metadata():
     """Create valid image metadata for testing."""
-    axes = create_2d_axes(0.1, 0.1)
+    axes = make_axes("yx")
     scale_transform = ScaleTransformation(scale=[0.1, 0.1])
     dataset = Dataset(path="0", coordinateTransformations=[scale_transform])
     multiscale = Multiscale(datasets=[dataset], axes=axes)
@@ -113,7 +113,7 @@ def test_validate_image_metadata_convenience_method(validator, valid_image_metad
 def test_schema_dataclasses_integration_with_validator(validator):
     """Test that metadata created with dataclasses validates successfully."""
     # Create metadata using dataclasses
-    axes = create_2d_axes(0.1, 0.1)
+    axes = make_axes("yx")
     scale_transform = ScaleTransformation(scale=[0.1, 0.1])
     dataset = Dataset(path="0", coordinateTransformations=[scale_transform])
     multiscale = Multiscale(datasets=[dataset], axes=axes, name="Test Image")

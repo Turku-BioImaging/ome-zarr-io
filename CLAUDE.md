@@ -44,6 +44,8 @@ Test configuration notes:
 - pytest is configured in `pyproject.toml` (`[tool.pytest.ini_options]`) with
   `filterwarnings = error`: **any warning fails a test**, so new code that warns needs tests
   that expect it with `pytest.warns`.
+- Tests build axis lists with `make_axes("tczyx", unit=..., time_unit=...)` from
+  `tests/axes_helpers.py`; the library itself takes axes via `Writer(axis_units=...)`.
 - `tests/test_docs_snippets.py` executes every `python` code block in `README.md` and
   `docs/**/*.md` (and `ome-zarr-io ...` lines in `bash` blocks). Changing a public API means
   updating the docs examples too, or the tests fail. Use `<!-- skip-test -->` above a block
@@ -69,9 +71,8 @@ module `__getattr__` but emits a `DeprecationWarning`.
   `Dataset`, `Multiscale`, `OMEMetadata`, `OMEZarrImageMetadata`, `Omero`/`Channel`/`Window`,
   `ScaleTransformation`/`TranslationTransformation`). Each has `to_dict()`, and
   `OMEZarrImageMetadata.from_dict()` parses zarr attrs back into objects (used by `Reader`).
-  Also holds the axis helpers (`create_axes`, `create_tczyx_axes`, etc.),
-  `create_scale_transformation`/`create_translation_transformation`, and
-  `validate_tczyx_axis_ordering`, which requires axes to appear in `t, c, z, y, x` order.
+  Also holds `validate_tczyx_axis_ordering`, which requires axes to appear in
+  `t, c, z, y, x` order.
   **The last two axes are always assumed to be Y, X** by the rest of the codebase.
 
 - **`channels.py`**: turns plain-Python channel descriptions (`Writer(channels=...)`: a dict

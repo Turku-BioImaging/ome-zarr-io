@@ -3,9 +3,9 @@ Tests for time axis unit validation.
 """
 
 import pytest
+from axes_helpers import make_axes
 from ome_zarr_io.schema_models import (
     Axis,
-    create_axes,
     validate_tczyx_axis_ordering,
     VALID_TIME_UNITS,
 )
@@ -62,10 +62,10 @@ class TestTimeUnits:
         assert axis.unit is None
         assert axis.type == "time"
 
-    def test_create_axes_with_time_unit(self):
-        """Test create_axes function with time units."""
+    def test_axes_with_time_unit(self):
+        """A time axis keeps its time unit."""
         # Test TYX with time unit
-        axes = create_axes("tyx", 0.1, 0.1, time_unit="second")
+        axes = make_axes("tyx", time_unit="second")
 
         assert len(axes) == 3
         assert [ax.name for ax in axes] == ["t", "y", "x"]
@@ -77,11 +77,9 @@ class TestTimeUnits:
         # Validate TCZYX ordering
         validate_tczyx_axis_ordering(axes)
 
-    def test_create_axes_tczyx_with_time_unit(self):
-        """Test create_axes for TCZYX with time unit."""
-        axes = create_axes(
-            "tczyx", 0.1, 0.1, 0.3, unit="nanometer", time_unit="millisecond"
-        )
+    def test_tczyx_axes_with_time_unit(self):
+        """TCZYX axes with a time unit."""
+        axes = make_axes("tczyx", unit="nanometer", time_unit="millisecond")
 
         assert len(axes) == 5
         assert [ax.name for ax in axes] == ["t", "c", "z", "y", "x"]
@@ -100,9 +98,9 @@ class TestTimeUnits:
 
         validate_tczyx_axis_ordering(axes)
 
-    def test_create_axes_time_without_unit(self):
-        """Test create_axes with time axes but no time_unit specified."""
-        axes = create_axes("tyx", 0.1, 0.1)
+    def test_time_axis_without_time_unit(self):
+        """A time axis may have no unit."""
+        axes = make_axes("tyx")
 
         assert len(axes) == 3
         assert axes[0].name == "t"
@@ -111,37 +109,33 @@ class TestTimeUnits:
 
         validate_tczyx_axis_ordering(axes)
 
-    def test_create_axes_invalid_time_unit(self):
-        """Test that invalid time units are rejected in create_axes."""
+    def test_axes_invalid_time_unit(self):
+        """Invalid time units are rejected."""
         with pytest.raises(ValueError, match="Invalid unit .* for time axis"):
-            create_axes("tyx", 0.1, 0.1, time_unit="invalid_unit")
+            make_axes("tyx", time_unit="invalid_unit")
 
     def test_common_time_units(self):
         """Test commonly used time units."""
         common_units = ["second", "millisecond", "microsecond", "minute", "hour"]
 
         for unit in common_units:
-            axes = create_axes("tcyx", 0.1, 0.1, time_unit=unit)
+            axes = make_axes("tcyx", time_unit=unit)
             assert axes[0].unit == unit
             validate_tczyx_axis_ordering(axes)
 
     def test_axis_validation_preserves_space_units(self):
         """Test that time unit validation doesn't interfere with space unit validation."""
         # Valid combination
-        axes = create_axes("tzyx", 0.1, 0.1, 0.3, unit="micrometer", time_unit="second")
+        axes = make_axes("tzyx", unit="micrometer", time_unit="second")
         validate_tczyx_axis_ordering(axes)
 
         # Invalid space unit should still be caught
         with pytest.raises(ValueError, match="Invalid unit .* for space axis"):
-            create_axes(
-                "tzyx", 0.1, 0.1, 0.3, unit="invalid_space_unit", time_unit="second"
-            )
+            make_axes("tzyx", unit="invalid_space_unit", time_unit="second")
 
         # Invalid time unit should be caught
         with pytest.raises(ValueError, match="Invalid unit .* for time axis"):
-            create_axes(
-                "tzyx", 0.1, 0.1, 0.3, unit="micrometer", time_unit="invalid_time_unit"
-            )
+            make_axes("tzyx", unit="micrometer", time_unit="invalid_time_unit")
 
     def test_time_unit_constants(self):
         """Test that the VALID_TIME_UNITS constant contains all expected units."""
@@ -177,9 +171,7 @@ class TestTimeUnits:
     def test_integration_with_existing_validation(self):
         """Test that time unit validation integrates properly with existing TCZYX validation."""
         # Create axes with time units and verify full validation chain works
-        axes = create_axes(
-            "tczyx", 0.1, 0.1, 0.3, unit="micrometer", time_unit="millisecond"
-        )
+        axes = make_axes("tczyx", unit="micrometer", time_unit="millisecond")
 
         # This should pass all validations
         validate_tczyx_axis_ordering(axes)

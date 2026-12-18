@@ -3,6 +3,7 @@ Tests for the OME-Zarr schema dataclasses.
 """
 
 import pytest
+from axes_helpers import make_axes
 from ome_zarr_io.schema_models import (
     OMEZarrImageMetadata,
     OMEMetadata,
@@ -14,16 +15,13 @@ from ome_zarr_io.schema_models import (
     Channel,
     Window,
     Omero,
-    create_2d_axes,
-    create_3d_axes,
-    create_scale_transformation,
 )
 
 
 def test_simple_2d_metadata():
     """Test creating simple 2D metadata."""
-    axes = create_2d_axes(0.1, 0.1)
-    scale_transform = create_scale_transformation([0.1, 0.1])
+    axes = make_axes("yx")
+    scale_transform = ScaleTransformation(scale=[0.1, 0.1])
 
     dataset = Dataset(path="0", coordinateTransformations=[scale_transform])
 
@@ -45,7 +43,7 @@ def test_simple_2d_metadata():
 
 def test_multiscale_3d_metadata():
     """Test creating 3D multiscale metadata."""
-    axes = create_3d_axes(0.1, 0.1, 0.2)
+    axes = make_axes("zyx")
 
     datasets = []
     for level in range(3):
@@ -133,7 +131,7 @@ def test_validation_errors():
 
     # Empty datasets should fail
     with pytest.raises(ValueError, match="At least one dataset is required"):
-        Multiscale(datasets=[], axes=create_2d_axes(0.1, 0.1))
+        Multiscale(datasets=[], axes=make_axes("yx"))
 
     # Scale array too short should fail
     with pytest.raises(ValueError, match="Scale array must have at least 2 elements"):
@@ -154,7 +152,7 @@ def test_validation_errors():
         Multiscale(datasets=[dataset], axes=axes)
 
     # Missing scale transformation should fail at Dataset level
-    axes = create_2d_axes(0.1, 0.1)
+    axes = make_axes("yx")
     with pytest.raises(
         ValueError, match="At least one scale transformation is required"
     ):
@@ -169,8 +167,8 @@ def test_validation_errors():
 def test_roundtrip_conversion():
     """Test converting to dict and back."""
     # Create metadata
-    axes = create_2d_axes(0.1, 0.1)
-    scale_transform = create_scale_transformation([0.1, 0.1])
+    axes = make_axes("yx")
+    scale_transform = ScaleTransformation(scale=[0.1, 0.1])
     dataset = Dataset(path="0", coordinateTransformations=[scale_transform])
     multiscale = Multiscale(datasets=[dataset], axes=axes)
     ome_metadata = OMEMetadata(multiscales=[multiscale], version="0.5")
@@ -187,7 +185,7 @@ def test_roundtrip_conversion():
 
 def test_translation_and_scale():
     """Test dataset with both scale and translation."""
-    axes = create_2d_axes(0.1, 0.1)
+    axes = make_axes("yx")
 
     transformations = [
         ScaleTransformation(scale=[0.1, 0.1]),
@@ -233,3 +231,13 @@ def test_axis_uniqueness():
 
     with pytest.raises(ValueError, match="Axis names must be unique"):
         Multiscale(datasets=[dataset], axes=axes)
+
+
+def test_axis_rejects_invalid_space_unit():
+    with pytest.raises(ValueError, match="Invalid unit 'invalid_unit' for space axis"):
+        Axis(name="y", type="space", unit="invalid_unit")
+
+
+def test_axis_rejects_invalid_type():
+    with pytest.raises(ValueError, match="Invalid axis type 'invalid_type'"):
+        Axis(name="z", type="invalid_type")

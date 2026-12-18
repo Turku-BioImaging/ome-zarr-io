@@ -19,7 +19,7 @@ class OMEZarrValidator:
             schema_version: The OME-Zarr schema version to use (default: "0.5")
         """
         self.schema_version = schema_version
-        self._schemas = {}
+        self._schemas: Dict[str, Dict[str, Any]] = {}
         self._registry = Registry()
         self._load_schemas()
 
@@ -44,6 +44,13 @@ class OMEZarrValidator:
             for schema_id, schema in self._schemas.items()
         )
 
+    def _schema_id(self, schema_type: str) -> str:
+        """The ``$id`` of the bundled schema for ``schema_type``, e.g. "image"."""
+        return (
+            f"https://ngff.openmicroscopy.org/{self.schema_version}"
+            f"/schemas/{schema_type}.schema"
+        )
+
     def validate_metadata(
         self, metadata: Dict[str, Any], schema_type: str = "ome_zarr"
     ) -> bool:
@@ -61,7 +68,7 @@ class OMEZarrValidator:
             ValidationError: If validation fails
             ValueError: If schema type is not found
         """
-        schema_id = f"https://ngff.openmicroscopy.org/{self.schema_version}/schemas/{schema_type}.schema"
+        schema_id = self._schema_id(schema_type)
 
         if schema_id not in self._schemas:
             raise ValueError(f"Schema type '{schema_type}' not found")
@@ -139,7 +146,7 @@ class OMEZarrValidator:
         Raises:
             ValueError: If schema type is not found
         """
-        schema_id = f"https://ngff.openmicroscopy.org/{self.schema_version}/schemas/{schema_type}.schema"
+        schema_id = self._schema_id(schema_type)
 
         if schema_id not in self._schemas:
             raise ValueError(f"Schema type '{schema_type}' not found")

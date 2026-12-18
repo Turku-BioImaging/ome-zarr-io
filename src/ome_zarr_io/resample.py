@@ -1,6 +1,6 @@
 """Resampling of arrays between the grids of OME-Zarr pyramid levels."""
 
-from typing import Literal, Optional, Sequence, Tuple
+from typing import Literal, Optional, Sequence
 
 import dask.array as da
 import numpy as np
@@ -15,7 +15,7 @@ def _fit(array: da.Array, target: Sequence[Optional[int]]) -> da.Array:
     Level sizes are rounded when a pyramid is written, so integer-factor
     resampling can be a pixel or two off the stored level shape.
     """
-    out = array
+    out: da.Array = array
     out = out[
         tuple(
             slice(0, min(n, t)) if t is not None else slice(None)
@@ -27,7 +27,8 @@ def _fit(array: da.Array, target: Sequence[Optional[int]]) -> da.Array:
         for n, t in zip(out.shape, target)
     ]
     if any(p[1] for p in pad):
-        out = da.pad(out, pad, mode="edge")
+        padded: da.Array = da.pad(out, pad, mode="edge")
+        return padded
     return out
 
 
@@ -36,7 +37,8 @@ def _downscale(array: da.Array, factors: Sequence[int], method: str) -> da.Array
         return array
     if method == "nearest":
         index = tuple(slice(0, (n // f) * f, f) for n, f in zip(array.shape, factors))
-        return array[index]
+        strided: da.Array = array[index]
+        return strided
     averaged = da.coarsen(
         np.mean,
         array,
@@ -45,7 +47,8 @@ def _downscale(array: da.Array, factors: Sequence[int], method: str) -> da.Array
     )
     if np.issubdtype(array.dtype, np.integer):
         averaged = da.rint(averaged)
-    return averaged.astype(array.dtype)
+    downscaled: da.Array = averaged.astype(array.dtype)
+    return downscaled
 
 
 def _upscale(array: da.Array, factors: Sequence[int], method: str) -> da.Array:
@@ -71,9 +74,10 @@ def _upscale(array: da.Array, factors: Sequence[int], method: str) -> da.Array:
         chunks=chunks,
         dtype=array.dtype,
     )
-    return da.overlap.trim_internal(
+    trimmed: da.Array = da.overlap.trim_internal(
         zoomed, {axis: factors[axis] for axis in axes}, boundary="nearest"
     )
+    return trimmed
 
 
 def resample_array(

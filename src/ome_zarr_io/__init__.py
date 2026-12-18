@@ -1,6 +1,7 @@
-"""OME-Zarr package for writing, reading, and validating OME-Zarr 0.5 images and high-content-screening plates."""
+"""Write, read and validate OME-Zarr 0.5 images and high-content-screening plates."""
 
 from importlib.metadata import PackageNotFoundError, version
+from typing import Any
 
 try:
     __version__ = version("ome-zarr-io")
@@ -32,7 +33,7 @@ __all__ = [
 ]
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     if name == "Omero":
         import warnings
 

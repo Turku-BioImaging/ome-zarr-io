@@ -21,6 +21,7 @@ from .channels import (
     random_colors,
     resolve_channels,
 )
+from ._zarr_typing import array_at, attrs_of, ome_of
 from .downscaler import Downscaler
 from .reader import Reader
 from .schema_models import (
@@ -70,11 +71,13 @@ class Writer:
                 of dimensions of the input image, or a dictionary that specifies units for each
                 dimension. Dictionary format:
 
-                - Per-dimension units: {"t": "second", "z": "micrometer", "y": "micrometer", "x": "micrometer"}
-            downscale_method: Method to use for downscaling; default "mean". "mean" averages each
-                block of pixels (a box filter followed by subsampling, also called area
-                downsampling) and is intended for intensity images. "nearest" takes one pixel per
-                block and should be used for label images. "gaussian" is a deprecated alias for "mean".
+                - Per-dimension units:
+                  {"t": "second", "z": "micrometer", "y": "micrometer", "x": "micrometer"}
+            downscale_method: Method to use for downscaling; default "mean". "mean"
+                averages each block of pixels (a box filter followed by subsampling, also
+                called area downsampling) and is intended for intensity images. "nearest"
+                takes one pixel per block and should be used for label images.
+                "gaussian" is a deprecated alias for "mean".
             scale_transformations: Optional dictionary specifying scale values for dimensions.
                 Examples:
 
@@ -83,7 +86,8 @@ class Writer:
 
                 Units are determined by the axis_units parameter. Scale values will be
                 automatically adjusted for each downscale level.
-            downscale_levels: Optional number of downscale levels to create. If `None`, no downscaling is performed.
+            downscale_levels: Optional number of downscale levels to create. If `None`,
+                no downscaling is performed.
             downscale_factor: Integer factor (>= 2) by which each level is downscaled relative
                 to the previous one (default: 2).
             overwrite: Whether to overwrite existing files.
@@ -431,14 +435,16 @@ class Writer:
         # Validate that dims length matches image dimensions
         if len(dims) != len(image_shape):
             raise ValueError(
-                f"Length of dims ({len(dims)}) must match number of image dimensions ({len(image_shape)})"
+                f"Length of dims ({len(dims)}) must match number of image "
+                f"dimensions ({len(image_shape)})"
             )
 
         if isinstance(axis_units, list):
             # Case 1: List of Axis objects
             if len(axis_units) != len(dims):
                 raise ValueError(
-                    f"Length of axis_units list ({len(axis_units)}) must match number of dimensions ({len(dims)})"
+                    f"Length of axis_units list ({len(axis_units)}) must match number "
+                    f"of dimensions ({len(dims)})"
                 )
 
             # Validate that all items are Axis objects
@@ -456,7 +462,8 @@ class Writer:
 
         else:
             raise ValueError(
-                f"axis_units must be either a list of Axis objects or a dictionary, got {type(axis_units)}"
+                "axis_units must be either a list of Axis objects or a dictionary, "
+                f"got {type(axis_units)}"
             )
 
     def _create_axes_from_dict(
@@ -465,7 +472,8 @@ class Writer:
         """Create Axis objects from a dictionary specification.
 
         Args:
-            axis_dict: Dictionary containing unit specifications. Per-dimension format: {"t": "second", "z": "micrometer", "y": "micrometer", "x": "micrometer"}
+            axis_dict: Dictionary containing unit specifications. Per-dimension format:
+                {"t": "second", "z": "micrometer", "y": "micrometer", "x": "micrometer"}
             dims: List of dimension names
 
         Returns:
@@ -529,7 +537,7 @@ class Writer:
         scale_transformations: Optional[Dict[str, Any]],
         dims: List[str],
     ) -> Optional[List[ScaleTransformation]]:
-        """Process scale transformations and convert dictionary format to ScaleTransformation objects.
+        """Convert the scale_transformations dict into ScaleTransformation objects.
 
         Args:
             scale_transformations: Dictionary specifying pixel sizes for dimensions
@@ -637,7 +645,7 @@ class Writer:
             raise TypeError(f"source_level must be an int, got {type(source_level)}")
         root_group = zarr.open_group(str(self.path), mode="r")
         self._image_level_count(root_group)  # validates multiscales exist
-        datasets = dict(root_group.attrs)["ome"]["multiscales"][0]["datasets"]  # type: ignore
+        datasets = attrs_of(root_group)["ome"]["multiscales"][0]["datasets"]
         if not 0 <= source_level < len(datasets):
             raise ValueError(
                 f"source_level={source_level} does not exist: the image at "
@@ -675,7 +683,7 @@ class Writer:
 
         # The array must match the image's shape at source_level (size 1 is allowed
         # on non-spatial axes, as for full-resolution labels).
-        level_shape = root_group[datasets[source_level]["path"]].shape
+        level_shape = array_at(root_group, datasets[source_level]["path"]).shape
         n_nonspatial = array.ndim - 2
         for axis, (size, expected) in enumerate(zip(array.shape, level_shape)):
             if size == expected or (size == 1 and axis < n_nonspatial):
@@ -688,7 +696,7 @@ class Writer:
                 + ". Pass the array computed at that level, or the correct source_level."
             )
 
-        out = array
+        out: da.Array = array
         for axis, factor in enumerate(factors):
             if factor == 1 or (array.shape[axis] == 1 and axis < n_nonspatial):
                 continue
@@ -730,7 +738,8 @@ class Writer:
         - labels/<name>/zarr.json: ome.multiscales + ome.image-label metadata
         - label image arrays written as a multiscale pyramid
 
-        See `https://ngff.openmicroscopy.org/specifications/0.5/index.html#labels-metadata` for details.
+        See the NGFF 0.5 labels specification for details:
+        https://ngff.openmicroscopy.org/specifications/0.5/index.html#labels-metadata
 
         Args:
             name: Name of the label image as it will appear under the parent labels group.
@@ -770,7 +779,8 @@ class Writer:
         """
         if not self.path.exists():
             raise ValueError(
-                f"Cannot add labels to image at '{self.path}' because the image group does not exist. "
+                f"Cannot add labels to image at '{self.path}' because the image group "
+                "does not exist. "
                 "Write the image first with .write()."
             )
 
@@ -801,7 +811,8 @@ class Writer:
             label_array = self._upscale_label_to_level0(label_array, source_level)
         if label_array.ndim != len(self.dims):
             raise ValueError(
-                f"Label array dimensions ({label_array.ndim}) do not match source image dimensions ({len(self.dims)})"
+                f"Label array dimensions ({label_array.ndim}) do not match source "
+                f"image dimensions ({len(self.dims)})"
             )
 
         # NGFF 0.5: each label dimension must equal the image's, or be 1 if that
@@ -866,8 +877,8 @@ class Writer:
             )
 
         labels_group = root_group.require_group("labels")
-        labels_group_ome_attrs = dict(labels_group.attrs.get("ome", {}))  # type: ignore
-        labels = labels_group_ome_attrs.get("labels", [])  # type: ignore
+        labels_group_ome_attrs = ome_of(labels_group)
+        labels: List[str] = labels_group_ome_attrs.get("labels", [])
         if name in labels and not overwrite:
             raise ValueError(f"Label '{name}' already exists in this image group")
 
@@ -922,7 +933,7 @@ class Writer:
             name=name,
         )
 
-        image_label = {
+        image_label: Dict[str, Any] = {
             "version": "0.5",
             "source": {"image": source_image},
         }
@@ -944,8 +955,8 @@ class Writer:
         if name not in labels:
             labels.append(name)
 
-        labels_group_ome_attrs["labels"] = labels  # type: ignore
-        labels_group.attrs["ome"] = {  # type: ignore
+        labels_group_ome_attrs["labels"] = labels
+        labels_group.attrs["ome"] = {
             **labels_group_ome_attrs,
             "version": "0.5",
         }
@@ -1028,7 +1039,7 @@ class Writer:
         n_new = array.shape[c_axis]
 
         root_group = zarr.open_group(str(self.path), mode="a")
-        ome = dict(root_group.attrs.get("ome", {}))  # type: ignore
+        ome = ome_of(root_group)
         omero = ome.get("omero")
         existing = omero.get("channels") if isinstance(omero, dict) else None
         n_old = self.image.shape[c_axis]
@@ -1135,10 +1146,10 @@ class Writer:
 
         # Metadata last, so an interruption never leaves omero describing missing data.
         ome["omero"] = {
-            **omero,
+            **cast(Dict[str, Any], omero),  # a dict: checked with `existing` above
             "channels": existing + [self._channel_dict(c) for c in resolved.channels],
         }
-        root_group.attrs["ome"] = ome  # type: ignore
+        root_group.attrs["ome"] = ome
         # Keep this Writer in step with the image on disk.
         self.image = Reader(self.path)._base_level_array(0)
 

@@ -363,7 +363,8 @@ def test_add_labels_source_level_errors(temp_dir):
     with pytest.raises(ValueError, match="does not match image level 1"):
         w.add_labels(name="b", array=np.zeros((3, 5, 9, 9), np.uint8), source_level=1)
     with pytest.raises(TypeError, match="source_level"):
-        w.add_labels(name="c", array=np.zeros((3, 5, 17, 17), np.uint8), source_level=1.0)  # type: ignore
+        labels = np.zeros((3, 5, 17, 17), np.uint8)
+        w.add_labels(name="c", array=labels, source_level=1.0)  # type: ignore
 
 
 def test_add_labels_rejects_bool_with_source_level(temp_dir):

@@ -8,6 +8,7 @@ import dask.array as da
 import numpy as np
 import zarr
 
+from ._zarr_typing import array_at, attrs_of, group_at, ome_of
 from .schema_models import (
     Axis,
     Multiscale,
@@ -149,8 +150,8 @@ class Reader:
 
         label_schema = "strict_label" if strict else "label"
         for name in self.label_names:
-            label_group = self._root["labels"][name]  # type: ignore[index]
-            self._validator.validate_metadata(dict(label_group.attrs), label_schema)
+            label_group = self._label_group(name)
+            self._validator.validate_metadata(attrs_of(label_group), label_schema)
 
         return True
 
@@ -163,10 +164,10 @@ class Reader:
 
         label_schema = "strict_label" if strict else "label"
         for name in self.label_names:
-            label_group = self._root["labels"][name]  # type: ignore[index]
+            label_group = self._label_group(name)
             errors.extend(
                 self._validator.get_validation_errors(
-                    dict(label_group.attrs), label_schema
+                    attrs_of(label_group), label_schema
                 )
             )
 
@@ -248,7 +249,8 @@ class Reader:
             # Read straight from zarr: far cheaper than a dask graph with one
             # task per stored chunk.
             return np.asarray(zarr_array[tuple(index)])
-        return self._to_dask(zarr_array)[tuple(index)]
+        channel: da.Array = self._to_dask(zarr_array)[tuple(index)]
+        return channel
 
     def resample(
         self,
@@ -354,7 +356,7 @@ class Reader:
             method = "nearest" if kind == "label" else ("linear" if up else "mean")
 
         was_numpy = isinstance(array, np.ndarray)
-        darr = da.from_array(array) if was_numpy else array
+        darr = da.from_array(array) if isinstance(array, np.ndarray) else array
         out = resample_array(darr, factors, target, method)
         want = as_type or ("numpy" if was_numpy else "dask")
         return np.asarray(out.compute()) if want == "numpy" else out
@@ -366,8 +368,11 @@ class Reader:
         """Names of label images attached under the `labels/` subgroup."""
         if "labels" not in self._root:
             return []
-        labels_group = self._root["labels"]
-        return list(labels_group.attrs.get("ome", {}).get("labels", []))  # type: ignore[union-attr]
+        return list(ome_of(group_at(self._root, "labels")).get("labels", []))
+
+    def _label_group(self, name: str) -> zarr.Group:
+        """The group of the label image `name` (assumed to exist)."""
+        return group_at(group_at(self._root, "labels"), name)
 
     def get_label(
         self,
@@ -394,11 +399,11 @@ class Reader:
                 f"Label '{name}' not found. Available labels: {self.label_names}"
             )
 
-        label_group = self._root["labels"][name]  # type: ignore[index]
+        label_group = self._label_group(name)
         # Label groups carry their own multiscales metadata; read the dataset
         # paths from it rather than assuming they match the base image.
-        dataset_paths = self._label_dataset_paths(name, label_group)  # type: ignore[arg-type]
-        zarr_array = self._open_zarr_level(label_group, dataset_paths, level)  # type: ignore[arg-type]
+        dataset_paths = self._label_dataset_paths(name, label_group)
+        zarr_array = self._open_zarr_level(label_group, dataset_paths, level)
 
         if as_type == "numpy":
             return np.asarray(zarr_array[...])
@@ -500,7 +505,7 @@ class Reader:
             ValueError: If a spatial axis has no unit assigned in metadata.
         """
         sizes = self.get_physical_size(level)
-        voxel_size = {}
+        voxel_size: Dict[str, float] = {}
         for name in ("z", "y", "x"):
             if name not in sizes:
                 continue
@@ -525,7 +530,7 @@ class Reader:
     def _label_dataset_paths(name: str, label_group: zarr.Group) -> List[str]:
         """The level array paths listed in a label group's own multiscales metadata."""
         try:
-            datasets = label_group.attrs["ome"]["multiscales"][0]["datasets"]  # type: ignore[index]
+            datasets = attrs_of(label_group)["ome"]["multiscales"][0]["datasets"]
             return [dataset["path"] for dataset in datasets]
         except (KeyError, IndexError, TypeError) as e:
             raise ValueError(
@@ -552,7 +557,8 @@ class Reader:
         chunks = da.core.normalize_chunks(
             "auto", zarr_array.shape, dtype=zarr_array.dtype, previous_chunks=unit
         )
-        return da.from_array(zarr_array, chunks=chunks, name=False)  # type: ignore[arg-type]
+        wrapped: da.Array = da.from_array(zarr_array, chunks=chunks, name=False)
+        return wrapped
 
     @staticmethod
     def _open_zarr_level(
@@ -577,10 +583,10 @@ class Reader:
             )
         path = dataset_paths[level]
         try:
-            zarr_array = group[path]
+            zarr_array = array_at(group, path)
         except KeyError:
             raise KeyError(
                 f"Array '{path}' listed in the multiscales metadata for level "
                 f"{level} does not exist"
             ) from None
-        return zarr_array  # type: ignore[return-value]
+        return zarr_array

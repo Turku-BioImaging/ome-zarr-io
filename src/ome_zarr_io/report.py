@@ -3,7 +3,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeGuard, Union
 
 import zarr
 from jsonschema.exceptions import ValidationError
@@ -492,7 +492,7 @@ def _child_group(group: zarr.Group, path: str) -> Optional[zarr.Group]:
     return node if isinstance(node, zarr.Group) else None
 
 
-def _is_int(value: Any) -> bool:
+def _is_int(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
@@ -697,10 +697,10 @@ def _check_plate(
         if isinstance(acquisitions, list)
         else []
     )
-    for dup in sorted(
+    for dup_id in sorted(
         {i for i in acquisition_ids if _is_int(i) and acquisition_ids.count(i) > 1}
     ):
-        add("acquisitions", f"duplicate acquisition id {dup}")
+        add("acquisitions", f"duplicate acquisition id {dup_id}")
 
     wells = plate.get("wells")
     seen: set = set()

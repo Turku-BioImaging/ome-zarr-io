@@ -59,7 +59,7 @@ def image(tmp_path):
 
 
 class TestEquivalentToTheOriginalWriter:
-    """A label added through from_existing must match one added by the Writer that wrote the image."""
+    """A label added via from_existing matches one added by the Writer that wrote it."""
 
     CASES = [
         ("yx", (64, 64), 2, 2, {"y": 0.25, "x": 0.25}),

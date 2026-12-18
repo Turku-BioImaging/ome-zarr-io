@@ -99,7 +99,10 @@ class TestWriting:
             writer = plate.add_field("A", "1", image(), DIMS, UNITS)
             named = plate.add_field("A", "1", image(), DIMS, UNITS, name="custom")
         assert isinstance(writer, Writer)
-        multiscale = lambda f: attrs(plate_path / "A" / "1" / f)["multiscales"][0]
+
+        def multiscale(field: str) -> dict:
+            return attrs(plate_path / "A" / "1" / field)["multiscales"][0]
+
         assert multiscale("0")["name"] == "A/1/0"
         assert multiscale("1")["name"] == "custom"
         assert named.name == "custom"

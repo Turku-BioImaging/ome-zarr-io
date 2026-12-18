@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `validate()` now checks that every multiscale level's array (images and labels) has `dimension_names` equal to
+  the axis names, in order, which OME-Zarr 0.5 requires. A missing or different `dimension_names` is an error
+  ([#45](https://github.com/Turku-BioImaging/ome-zarr-io/issues/45)).
+- `validate()` now reports a level whose array shape clearly contradicts its `scale`: along each axis, a level must
+  cover the same extent as level 0 (shape × scale) to within one pixel of the coarser level
+  ([#45](https://github.com/Turku-BioImaging/ome-zarr-io/issues/45)).
+- `validate(max_workers=...)` and `ome-zarr-io validate --max-workers N`.
+
+### Changed
+
+- Plates and wells are validated in parallel (16 threads by default), so remote plates validate much faster: IDR's
+  `idr0010/76-45.ome.zarr` (384 wells) went from about 8 minutes to under 20 seconds
+  ([#46](https://github.com/Turku-BioImaging/ome-zarr-io/issues/46)). The report is the same as before, in the same
+  order.
+
 ## 0.15.1 (2026-12-18)
 
 ### Fixed

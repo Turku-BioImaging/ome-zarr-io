@@ -25,12 +25,12 @@ pytest tests/test_reader.py::test_name  # single test
 pytest -m "not slow"                    # skip slow-marked tests
 make test-cov                           # tests + coverage (term-missing + html)
 
-# Lint / format / type-check
-flake8 src tests --count --select=E9,F63,F7,F82   # the blocking CI lint pass
-flake8 src/ tests/ --max-line-length=88           # full style pass (non-blocking in CI)
+# Lint / format / type-check (all three are enforced in CI)
 black src/ tests/
 black --check src/ tests/
-mypy src/
+flake8 src/ tests/                      # config in .flake8 (max line 100, black-compatible)
+mypy src/                               # needs Python 3.12+ (numpy's stubs)
+make check                              # black --check + flake8 + mypy + pytest, as CI does
 
 # Docs and CLI
 make docs                               # sphinx-build -W (warnings are errors)
@@ -40,24 +40,22 @@ python -m ome_zarr_io validate ...      # same, without the entry point
 
 Test configuration notes:
 
-- `pytest.ini` exists, so pytest **ignores** `[tool.pytest.ini_options]` in `pyproject.toml`.
-  `pytest.ini` sets `filterwarnings = error`: **any warning fails a test**, so new code that
-  warns needs tests that expect it with `pytest.warns`.
+- pytest is configured in `pyproject.toml` (`[tool.pytest.ini_options]`) with
+  `filterwarnings = error`: **any warning fails a test**, so new code that warns needs tests
+  that expect it with `pytest.warns`.
 - `tests/test_docs_snippets.py` executes every `python` code block in `README.md` and
   `docs/**/*.md` (and `ome-zarr-io ...` lines in `bash` blocks). Changing a public API means
   updating the docs examples too, or the tests fail. Use `<!-- skip-test -->` above a block
   that cannot run.
-- There is no `examples/` directory, even though the Makefile (`format`, `example*`) and
-  `run_tests.sh` still refer to it. Those targets fail.
 
 CI (`.github/workflows/`):
 
-- `ci-cd.yml`: Python 3.11/3.12/3.13/3.14; flake8 error-only pass (blocking), flake8 style
-  pass (`--exit-zero`), `pytest --cov`, then Codecov upload. On a published GitHub release it
-  also builds and publishes to PyPI (Trusted Publishing).
+- `ci-cd.yml`: a `lint` job on Python 3.13 (`black --check`, `flake8`, `mypy`) and a `test`
+  job on Python 3.11/3.12/3.13/3.14 (`pytest --cov`, then Codecov upload). On a published
+  GitHub release it also builds and publishes to PyPI (Trusted Publishing); the build needs
+  both jobs to pass.
 - `docs.yml`: builds the Sphinx docs on every PR (warnings are errors) and deploys to GitHub
   Pages from `main`.
-- Neither `black` nor `mypy` runs in CI (the mypy pre-commit hook is commented out).
 
 ## Architecture
 
@@ -149,6 +147,11 @@ module `__getattr__` but emits a `DeprecationWarning`.
   or URL) and **never raises on bad metadata**. Problems go into `report.errors` with a
   location. `bool(report)` / `is_valid`, `to_dict()`, `raise_if_invalid()`.
 
+- **`_zarr_typing.py`** (private): `attrs_of`, `ome_of`, `group_at`, `array_at`. zarr types
+  attribute values as a JSON union and `group[key]` as `Array | Group`; use these helpers
+  (plain lookups plus `cast`) instead of `# type: ignore` when reading metadata or child
+  nodes.
+
 - **`cli.py`** / **`__main__.py`**: `ome-zarr-io validate` on top of `report.validate`. Exit
   status 0 = valid, 1 = invalid, 2 = usage error or unreadable target. Remote URLs need the
   `[remote]` extra.
@@ -177,13 +180,8 @@ A task is done when:
 1. `pytest` passes in full. Warnings are errors, and README/docs code blocks are executed.
 2. New behaviour has tests. Any new or changed metadata path has a test that writes, reads
    back with `Reader` and checks `validate()` (or `ome_zarr_io.validate(...)`).
-3. The blocking CI lint pass is clean: `flake8 src tests --select=E9,F63,F7,F82`.
-4. Files you touched are `black`-formatted and add no new `flake8 --max-line-length=88` or
-   `mypy src/` errors.
-5. User-facing changes are reflected in `docs/guides/`, `docs/api/` and `README.md`, and
+3. `black --check src tests`, `flake8 src tests` and `mypy src` all pass (`make check` runs
+   these and the tests). Fix type errors properly; a new `# type: ignore` needs a specific
+   error code and a reason.
+4. User-facing changes are reflected in `docs/guides/`, `docs/api/` and `README.md`, and
    `make docs` builds without warnings.
-
-The repo-wide `black --check` and `mypy src/` do not pass yet: black would reformat 15 files,
-and mypy stops early on missing stubs (`types-jsonschema`, `scipy-stubs`) and on numpy stubs
-that need `python_version >= 3.12`. Until that is fixed, hold changes to "no new issues", not
-"all green".
